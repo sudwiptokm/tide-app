@@ -82,6 +82,10 @@ export const join = mutation({
       imageUrl: user.imageUrl,
       payHandle: user.payHandle,
     });
+    const memberCount = (await membersOf(ctx, trip._id)).length;
+    await ctx.db.patch(trip._id, {
+      perPersonTarget: round2(trip.kittyTarget / memberCount),
+    });
     await ctx.db.insert('activity', {
       tripId: trip._id,
       actor: user._id,
