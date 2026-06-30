@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="Tide app icon, sage">
+  <rect width="1024" height="1024" fill="#4F7E63"></rect>
+  <g transform="scale(10.24)">
+    <path d="M0 58 Q 25 44 50 58 T 100 58 V100 H0 Z" fill="#FBF7F0" opacity="0.32"></path>
+    <path d="M0 65 Q 25 51 50 65 T 100 65 V100 H0 Z" fill="#FBF7F0"></path>
+  </g>
+</svg>

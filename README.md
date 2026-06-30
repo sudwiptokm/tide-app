@@ -1,56 +1,60 @@
-# Welcome to your Expo app 👋
+# Tide — shared-trip expense app
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Calming, mindfulness-themed expense-splitting for small friend groups. One member is the
+**treasurer**; everyone contributes to a shared **kitty**; expenses are logged with split
+rules; a gentle **Settle Up** flow makes everyone even. Built per the design handoff in
+`../Tide_ Shared trip expenses/design_handoff_tide_app/`.
 
-## Get started
+## Stack
+- Expo (managed) SDK 56 + TypeScript
+- expo-router (file-based nav) · Reanimated 4 · react-native-svg
+- Figtree (UI) + Fraunces (display / money) via @expo-google-fonts
+- lucide-react-native icons · theme context driven by `useColorScheme()`
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
+## Run
 ```bash
-npm run reset-project
+npm install
+npm run ios      # or: npm run android / npm run web
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Architecture
+```
+src/
+  app/                     # routes (expo-router)
+    index.tsx              # Splash (ripple bloom)
+    onboarding.tsx         # 4-screen carousel
+    (auth)/                # login, signup, verify, reset flow
+    (tabs)/                # Home · Activity · [＋] · Insights · Profile(Settings)
+    add/                   # ＋ modal: chooser, expense, contribution
+    trip/[id]/             # dashboard, members, member/[uid], balances,
+                           #   settle, record-payment, settle-complete, receipts,
+                           #   recap, invite
+    trip/create.tsx        # multi-step create
+    trip/join.tsx          # join via code
+    expense/[id].tsx       # expense detail
+    settings/              # edit-profile, notifications
+  theme/                   # tokens.ts (design tokens) + ThemeProvider (light/dark/auto,
+                           #   reduce-motion, currency)
+  data/                    # types, sampleData (Lisbon fixture), store (context)
+  lib/                     # settle.ts (pure algorithm), derive.ts, format.ts
+  components/ui/           # Screen, Card, Button, Input, Avatar, MoneyChip, KittyRing,
+                           #   Logo, Segmented, Row, BarChart, CenteredState, BackButton
+  hooks/                   # use-count-up, use-color-scheme
+```
 
-### Other setup steps
+## Design fidelity notes
+- **Money framing:** sage `#4F7E63` = "to receive back", terracotta `#B0623C` = "to chip in",
+  neutral = "all even". Never red.
+- **Fonts:** Fraunces for display headings + **all money figures**; Figtree for everything else.
+- **Count-up:** hero money figures ease 0 → value over 1.9s easeOutCubic; jumps to final value
+  when reduce-motion is on (`src/hooks/use-count-up.ts`).
+- **Reduce motion:** Settings toggle + system setting both pause ambient animation.
+- **Settle-up** (`src/lib/settle.ts`): kitty-routed minimal plan — one transfer per nonzero
+  member (debtors → kitty, kitty → creditors). Pure & unit-tested
+  (`src/lib/__tests__/settle.test.ts`). A reference peer-to-peer greedy is also included.
+- The HTML design canvas's phone "shell" is mock chrome — these are real full-screen views.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Seed data
+`src/data/sampleData.ts` mirrors `sample-data.json` (the "Lisbon, slowly" trip). The viewing
+user is Mara, the treasurer. State is in-memory (React context) — swap `store.tsx` for Supabase
+or Firebase to make the kitty truly shared.

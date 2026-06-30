@@ -1,16 +1,18 @@
 {
   "expo": {
-    "name": "tide-app",
+    "name": "Tide",
     "slug": "tide-app",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "tideapp",
     "userInterfaceStyle": "automatic",
+    "backgroundColor": "#F4EEE3",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "bundleIdentifier": "com.tide.app"
     },
     "android": {
+      "package": "com.tide.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -28,13 +30,17 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#F4EEE3",
+          "dark": {
+            "backgroundColor": "#141A26"
+          },
           "android": {
             "image": "./assets/images/splash-icon.png",
             "imageWidth": 76
           }
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true,

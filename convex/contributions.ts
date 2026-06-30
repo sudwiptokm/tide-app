@@ -1,0 +1,39 @@
+import { v } from 'convex/values';
+import { mutation, query } from './_generated/server';
+import { requireUser } from './users';
+import { round2 } from './lib/settle';
+
+export const list = query({
+  args: { tripId: v.id('trips') },
+  handler: async (ctx, args) => {
+    await requireUser(ctx);
+    return await ctx.db
+      .query('contributions')
+      .withIndex('by_trip', (q) => q.eq('tripId', args.tripId))
+      .order('desc')
+      .collect();
+  },
+});
+
+export const add = mutation({
+  args: { tripId: v.id('trips'), userId: v.id('users'), amount: v.number() },
+  handler: async (ctx, args) => {
+    const actor = await requireUser(ctx);
+    if (args.amount <= 0) throw new Error('Amount must be positive');
+
+    const id = await ctx.db.insert('contributions', {
+      tripId: args.tripId,
+      userId: args.userId,
+      amount: round2(args.amount),
+    });
+
+    const trip = await ctx.db.get(args.tripId);
+    await ctx.db.insert('activity', {
+      tripId: args.tripId,
+      actor: actor._id,
+      kind: 'contrib',
+      text: `contributed ${trip?.currency ?? ''}${round2(args.amount).toFixed(2)}`,
+    });
+    return id;
+  },
+});
