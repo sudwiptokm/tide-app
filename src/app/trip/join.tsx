@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery } from 'convex/react';
+import * as Clipboard from 'expo-clipboard';
 import { ArrowUp, Plus } from 'lucide-react-native';
 
 import { Avatar } from '@/components/ui/Avatar';
@@ -12,6 +13,7 @@ import { Input } from '@/components/ui/Input';
 import { Screen } from '@/components/ui/Screen';
 import { AppText } from '@/components/ui/Text';
 import { api } from '@/lib/api';
+import { extractInviteCode } from '@/lib/deeplink';
 import { money } from '@/lib/format';
 import { useColors } from '@/theme/ThemeProvider';
 import { radius } from '@/theme/tokens';
@@ -28,6 +30,7 @@ export default function JoinTrip() {
   // The screen is reached via an invite link carrying the code; allow a manual
   // fallback if it is missing.
   const [typed, setTyped] = useState('');
+  const [pasteHint, setPasteHint] = useState('');
   const code = (params.code ?? typed).trim().toUpperCase();
   const [busy, setBusy] = useState(false);
 
@@ -68,6 +71,29 @@ export default function JoinTrip() {
             onChangeText={setTyped}
             error={notFound ? "We can't find that code. Double-check it with your friend." : ''}
           />
+          <Pressable
+            onPress={async () => {
+              const t = await Clipboard.getStringAsync();
+              const c = extractInviteCode(t ?? '');
+              if (c) {
+                setTyped(c);
+                setPasteHint('');
+              } else {
+                setPasteHint('No code found on your clipboard.');
+              }
+            }}
+            style={{ marginTop: 14, alignSelf: 'flex-start' }}
+            hitSlop={8}
+          >
+            <AppText variant="body" tone="dusk" weight={600}>
+              Paste code
+            </AppText>
+          </Pressable>
+          {pasteHint ? (
+            <AppText variant="bodySm" tone="muted" style={{ marginTop: 8 }}>
+              {pasteHint}
+            </AppText>
+          ) : null}
         </>
       ) : null}
 
