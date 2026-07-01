@@ -10,7 +10,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
+import { Blob, BlobShape, CoinBlob, type BlobCfg } from '@/components/ui/GuideScene';
 
 import { Button } from '@/components/ui/Button';
 import { TideMark } from '@/components/ui/Logo';
@@ -19,20 +19,6 @@ import { fonts } from '@/theme/tokens';
 import { useColors, useTheme } from '@/theme/ThemeProvider';
 
 const { width } = Dimensions.get('window');
-
-type Pos = { left?: number; right?: number; top?: number; bottom?: number };
-type BlobCfg = {
-  size: number;
-  c1: string;
-  c2: string;
-  organic?: boolean;
-  pos?: Pos; // omit → centred in the stage
-  dur: number;
-  delay?: number;
-  lift: number; // px of vertical drift
-  scaleAmt?: number;
-  opacity?: number;
-};
 
 // Drifting scenes, one per slide — straight from the design handoff palette.
 const SCENES: BlobCfg[][] = [
@@ -192,85 +178,6 @@ function Scene({
   );
 }
 
-function Blob({
-  cfg,
-  gid,
-  reduceMotion,
-  children,
-}: {
-  cfg: BlobCfg;
-  gid: string;
-  reduceMotion: boolean;
-  children?: React.ReactNode;
-}) {
-  const v = useSharedValue(0);
-  useEffect(() => {
-    if (!reduceMotion) {
-      v.value = withDelay(
-        cfg.delay ?? 0,
-        withRepeat(withTiming(1, { duration: cfg.dur, easing: Easing.inOut(Easing.ease) }), -1, true),
-      );
-    }
-  }, [reduceMotion]);
-  const style = useAnimatedStyle(() => ({
-    transform: [{ translateY: -cfg.lift * v.value }, { scale: 1 + (cfg.scaleAmt ?? 0) * v.value }],
-  }));
-  return (
-    <Animated.View
-      style={[
-        cfg.pos ? { position: 'absolute', ...cfg.pos } : null,
-        {
-          width: cfg.size,
-          height: cfg.size,
-          opacity: cfg.opacity ?? 1,
-          shadowColor: 'rgba(70,100,84,0.4)',
-          shadowOffset: { width: 0, height: 16 },
-          shadowOpacity: 0.5,
-          shadowRadius: 18,
-          elevation: 6,
-        },
-        style,
-      ]}
-    >
-      <BlobShape size={cfg.size} c1={cfg.c1} c2={cfg.c2} organic={cfg.organic} gid={gid} />
-      {children}
-    </Animated.View>
-  );
-}
-
-function BlobShape({
-  size,
-  c1,
-  c2,
-  organic,
-  gid,
-}: {
-  size: number;
-  c1: string;
-  c2: string;
-  organic?: boolean;
-  gid: string;
-}) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 100 100">
-      <Defs>
-        <RadialGradient id={gid} cx="38%" cy="32%" r="80%">
-          <Stop offset="0" stopColor={c1} />
-          <Stop offset="1" stopColor={c2} />
-        </RadialGradient>
-      </Defs>
-      {organic ? (
-        <Path
-          d="M50 3 C72 3 95 17 96 41 C97 64 86 93 57 96 C33 99 7 85 5 58 C3 33 17 3 50 3 Z"
-          fill={`url(#${gid})`}
-        />
-      ) : (
-        <Circle cx="50" cy="50" r="49" fill={`url(#${gid})`} />
-      )}
-    </Svg>
-  );
-}
-
 // ── Log it as you go ──────────────────────────────────────────────
 // A terracotta donut (peach→terracotta) with a punched centre holding a ÷,
 // orbited by a green £ coin, a blue + purple chip and a tiny green dot.
@@ -371,37 +278,6 @@ function DonutBlob({ reduceMotion, colors }: { reduceMotion: boolean; colors: Sc
         </AppText>
       </View>
     </Animated.View>
-  );
-}
-
-// A blob with a centred glyph (used for the £ coin).
-function CoinBlob({
-  cfg,
-  gid,
-  reduceMotion,
-  label,
-}: {
-  cfg: BlobCfg;
-  gid: string;
-  reduceMotion: boolean;
-  label: string;
-}) {
-  return (
-    <Blob cfg={cfg} gid={gid} reduceMotion={reduceMotion}>
-      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
-        <AppText
-          style={{
-            color: '#FBF7F0',
-            fontSize: cfg.size * 0.4,
-            lineHeight: cfg.size * 0.4,
-            fontFamily: fonts.display,
-            includeFontPadding: false,
-          }}
-        >
-          {label}
-        </AppText>
-      </View>
-    </Blob>
   );
 }
 
