@@ -27,6 +27,7 @@ export default defineSchema({
     avatarColor: v.string(),
     imageUrl: v.optional(v.string()),
     payHandle: v.optional(v.string()),
+    guideBannerDismissed: v.optional(v.boolean()),
   }).index('by_token', ['tokenIdentifier']),
 
   trips: defineTable({
@@ -37,6 +38,8 @@ export default defineSchema({
     createdBy: v.id('users'),
     inviteCode: v.string(),
     settled: v.boolean(),
+    status: v.optional(v.union(v.literal('open'), v.literal('closed'))),
+    closedAt: v.optional(v.number()),
   }).index('by_invite', ['inviteCode']),
 
   memberships: defineTable({
@@ -64,12 +67,38 @@ export default defineSchema({
     shares: v.array(v.object({ userId: v.id('users'), amount: v.number() })),
     splitNote: v.optional(v.string()),
     note: v.optional(v.string()),
+    receiptId: v.optional(v.id('_storage')),
   }).index('by_trip', ['tripId']),
 
   contributions: defineTable({
     tripId: v.id('trips'),
     userId: v.id('users'),
     amount: v.number(),
+  }).index('by_trip', ['tripId']),
+
+  // Money leaving the pot to a member (mid-trip withdrawal, close-out share,
+  // or a post-close creditor claim). amount > 0, real cash out of the pot.
+  payouts: defineTable({
+    tripId: v.id('trips'),
+    userId: v.id('users'),
+    amount: v.number(),
+    kind: v.union(
+      v.literal('withdrawal'),
+      v.literal('closeout'),
+      v.literal('due_settle'),
+    ),
+  }).index('by_trip', ['tripId']),
+
+  // Frozen IOUs created at close when pot cash < total creditor claims.
+  // Settlement routes through the kitty: debtorPaid (paid into pot) and
+  // creditorClaimed (pulled from pot) flip independently; fully settled = both.
+  dues: defineTable({
+    tripId: v.id('trips'),
+    debtor: v.id('users'),
+    creditor: v.id('users'),
+    amount: v.number(),
+    debtorPaid: v.boolean(),
+    creditorClaimed: v.boolean(),
   }).index('by_trip', ['tripId']),
 
   transfers: defineTable({
@@ -90,6 +119,8 @@ export default defineSchema({
       v.literal('contrib'),
       v.literal('settle'),
       v.literal('join'),
+      v.literal('payout'),
+      v.literal('due'),
     ),
     text: v.string(),
   }).index('by_trip', ['tripId']),

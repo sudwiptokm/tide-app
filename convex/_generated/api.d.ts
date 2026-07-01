@@ -11,10 +11,13 @@
 import type * as activity from "../activity.js";
 import type * as contributions from "../contributions.js";
 import type * as expenses from "../expenses.js";
-import type * as lib_settle from "../lib/settle.js";
+import type * as history from "../history.js";
+import type * as lib_closeout from "../lib/closeout.js";
+import type * as lib_ledger from "../lib/ledger.js";
+import type * as lib_money from "../lib/money.js";
 import type * as notifications from "../notifications.js";
+import type * as payouts from "../payouts.js";
 import type * as seed from "../seed.js";
-import type * as settle from "../settle.js";
 import type * as trips from "../trips.js";
 import type * as users from "../users.js";
 
@@ -28,10 +31,13 @@ declare const fullApi: ApiFromModules<{
   activity: typeof activity;
   contributions: typeof contributions;
   expenses: typeof expenses;
-  "lib/settle": typeof lib_settle;
+  history: typeof history;
+  "lib/closeout": typeof lib_closeout;
+  "lib/ledger": typeof lib_ledger;
+  "lib/money": typeof lib_money;
   notifications: typeof notifications;
+  payouts: typeof payouts;
   seed: typeof seed;
-  settle: typeof settle;
   trips: typeof trips;
   users: typeof users;
 }>;
