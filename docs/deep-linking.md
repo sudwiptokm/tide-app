@@ -55,3 +55,14 @@ keystore via `keytool -list -v`, or Play Console → App integrity).
 
 After hosting both files, rebuild (EAS) and re-test with real
 `https://tide.app/j/CODE` links.
+
+## Cold install (no domain yet)
+
+Today's flow when the recipient does not have the app: the sharer taps **Copy**
+on the invite screen (copies the raw code), sends it in a message; the recipient
+installs the app, opens **Join a trip**, and taps **Paste code** to fill it in.
+
+The fully automatic carry — tapping `https://tide.app/j/CODE`, being sent to the
+App Store, and the app auto-filling the code on first launch — needs a web
+landing page on `tide.app` that stashes the code before the store redirect. That
+is blocked on owning the domain and is not built.
