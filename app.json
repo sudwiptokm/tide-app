@@ -9,7 +9,8 @@
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#F4EEE3",
     "ios": {
-      "bundleIdentifier": "com.tide.app"
+      "bundleIdentifier": "com.tide.app",
+      "associatedDomains": ["applinks:tide.app"]
     },
     "android": {
       "package": "com.tide.app",
@@ -19,7 +20,15 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [{ "scheme": "https", "host": "tide.app", "pathPrefix": "/j" }],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
     "web": {
       "output": "static",
