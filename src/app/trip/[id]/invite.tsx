@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { Pressable, Share, View } from 'react-native';
-import { Copy, ChevronLeft } from 'lucide-react-native';
+import { Copy, ChevronLeft, Check } from 'lucide-react-native';
+import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useQuery } from 'convex/react';
 import QRCode from 'react-native-qrcode-svg';
@@ -15,6 +17,7 @@ import { fonts, radius } from '@/theme/tokens';
 export default function Invite() {
   const colors = useColors();
   const { isDark } = useTheme();
+  const [copied, setCopied] = useState(false);
   const { id } = useLocalSearchParams<{ id: string }>();
   const tripId = id as Id<'trips'>;
   const data = useQuery(api.trips.get, { tripId });
@@ -67,12 +70,16 @@ export default function Invite() {
           {link}
         </AppText>
         <Pressable
-          onPress={() => Share.share({ message: `Join my Tide trip: https://${link}` })}
+          onPress={async () => {
+            await Clipboard.setStringAsync(data.trip.inviteCode);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          }}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.duskBg, borderRadius: radius.pill, paddingVertical: 8, paddingHorizontal: 14 }}
         >
-          <Copy size={15} color={colors.dusk} />
+          {copied ? <Check size={15} color={colors.dusk} /> : <Copy size={15} color={colors.dusk} />}
           <AppText variant="label" weight={700} style={{ color: colors.dusk }}>
-            Copy
+            {copied ? 'Copied' : 'Copy'}
           </AppText>
         </Pressable>
       </Card>
