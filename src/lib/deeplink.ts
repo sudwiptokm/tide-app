@@ -13,3 +13,19 @@ export function mapInvitePath(path: string): string | null {
   if (!code) return null;
   return `/trip/join?code=${encodeURIComponent(code)}`;
 }
+
+/**
+ * Pull an invite code out of arbitrary clipboard text: either a `.../j/CODE`
+ * link (custom scheme or https, possibly embedded in a longer message) or a
+ * bare code. Returns the code (case preserved — the Join screen uppercases) or
+ * null if none is found.
+ */
+export function extractInviteCode(text: string): string | null {
+  const trimmed = text.trim();
+  // `\s` (unlike mapInvitePath) stops the code at a space, so a link embedded
+  // in prose ("...tide.app/j/CODE now") doesn't swallow the trailing words.
+  const linkMatch = trimmed.match(/(?:^|\/)j\/([^/?#\s]+)/i);
+  if (linkMatch) return linkMatch[1];
+  if (/^[A-Za-z0-9]{4,}$/.test(trimmed)) return trimmed;
+  return null;
+}

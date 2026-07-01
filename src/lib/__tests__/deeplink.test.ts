@@ -1,4 +1,4 @@
-import { mapInvitePath } from '../deeplink';
+import { mapInvitePath, extractInviteCode } from '../deeplink';
 
 describe('mapInvitePath', () => {
   it('maps a leading-slash invite path', () => {
@@ -37,5 +37,39 @@ describe('mapInvitePath', () => {
     expect(mapInvitePath('/trip/jane/settle')).toBeNull();
     expect(mapInvitePath('/user/jobs/overview')).toBeNull();
     expect(mapInvitePath('/projects/java/metrics')).toBeNull();
+  });
+});
+
+describe('extractInviteCode', () => {
+  it('returns a bare code unchanged', () => {
+    expect(extractInviteCode('LISBON')).toBe('LISBON');
+  });
+
+  it('extracts the code from an https invite link', () => {
+    expect(extractInviteCode('https://tide.app/j/ABC123')).toBe('ABC123');
+  });
+
+  it('extracts the code from a custom-scheme link', () => {
+    expect(extractInviteCode('tideapp://j/abc')).toBe('abc');
+  });
+
+  it('extracts from a link embedded in a longer message', () => {
+    expect(extractInviteCode('Join my trip: https://tide.app/j/XY7Q9Z now')).toBe('XY7Q9Z');
+  });
+
+  it('trims surrounding whitespace on a bare code', () => {
+    expect(extractInviteCode('  LISBON  ')).toBe('LISBON');
+  });
+
+  it('returns null for a non-code sentence', () => {
+    expect(extractInviteCode('hello world')).toBeNull();
+  });
+
+  it('returns null for a too-short bare token', () => {
+    expect(extractInviteCode('abc')).toBeNull();
+  });
+
+  it('returns null for empty text', () => {
+    expect(extractInviteCode('')).toBeNull();
   });
 });
