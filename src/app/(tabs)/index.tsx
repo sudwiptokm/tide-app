@@ -1,12 +1,14 @@
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, View } from 'react-native';
+import { Animated, Easing, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { useQuery } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
 import Svg, { Circle } from 'react-native-svg';
-import { Plus } from 'lucide-react-native';
+import { LogIn, Plus } from 'lucide-react-native';
 
 import { api } from '@/lib/api';
 import { Avatar } from '@/components/ui/Avatar';
+import { GuideBanner } from '@/components/ui/GuideBanner';
+import { shouldShowGuideBanner } from '@/lib/guide';
 import { Breathe } from '@/components/ui/Breathe';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -16,13 +18,6 @@ import { money } from '@/lib/format';
 import type { Currency } from '@/data/types';
 import { useColors, useTheme } from '@/theme/ThemeProvider';
 import { fonts, radius } from '@/theme/tokens';
-
-// Member avatar swatches (matches seed palette) for the avatar stack placeholder.
-const STACK = [
-  { initials: 'MA', color: '#B0623C' },
-  { initials: 'TH', color: '#4F7E63' },
-  { initials: 'PR', color: '#5E739A' },
-];
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -35,6 +30,8 @@ export default function Home() {
   const colors = useColors();
   const trips = useQuery(api.trips.myTrips);
   const me = useQuery(api.users.current);
+  const dismissGuideBanner = useMutation(api.users.dismissGuideBanner);
+  const showBanner = shouldShowGuideBanner(trips, me);
 
   const loading = trips === undefined;
   const empty = trips !== undefined && trips.length === 0;
@@ -68,6 +65,15 @@ export default function Home() {
           size={52}
         />
       </View>
+
+      {showBanner ? (
+        <GuideBanner
+          onOpen={() => router.push('/settings/guide')}
+          onDismiss={() => {
+            void dismissGuideBanner({});
+          }}
+        />
+      ) : null}
 
       {loading ? (
         <LoadingState />
@@ -118,6 +124,26 @@ export default function Home() {
               New trip
             </AppText>
           </Card>
+
+          {/* Join an existing trip with an invite code */}
+          <Pressable
+            onPress={() => router.push('/trip/join')}
+            hitSlop={8}
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              paddingVertical: 16,
+              marginTop: 4,
+              opacity: pressed ? 0.6 : 1,
+            })}
+          >
+            <LogIn size={18} color={colors.dusk} />
+            <AppText variant="body" weight={600} tone="dusk">
+              Join with a code
+            </AppText>
+          </Pressable>
         </>
       )}
     </Screen>
@@ -132,8 +158,6 @@ function TripCard({ trip, onPress }: { trip: Trip; onPress: () => void }) {
   const colors = useColors();
   const settled = trip.settled;
   const currency = trip.currency as Currency;
-  // Date range is not stored on the trip; show a static range matching the design.
-  const dateLabel = trip.name === 'Lisbon, slowly' ? '12–19 May' : 'Mar';
   const pct =
     trip.kittyTarget > 0 ? Math.round((trip.spent / trip.kittyTarget) * 100) : 0;
 
@@ -145,7 +169,7 @@ function TripCard({ trip, onPress }: { trip: Trip; onPress: () => void }) {
             {trip.name}
           </AppText>
           <AppText variant="bodySm" tone="muted" style={{ marginTop: 4 }}>
-            {dateLabel} · {trip.memberCount} friends
+            {trip.memberCount} {trip.memberCount === 1 ? 'member' : 'members'}
           </AppText>
         </View>
         <StatusPill settled={settled} />
@@ -165,7 +189,7 @@ function TripCard({ trip, onPress }: { trip: Trip; onPress: () => void }) {
             <AppText variant="bodySm" tone="muted" style={{ marginBottom: 8 }}>
               Kitty spent
             </AppText>
-            <AvatarStack count={trip.memberCount} />
+            <AvatarStack members={trip.members} />
           </View>
           <AppText variant="money" style={{ fontSize: 17, color: colors.ink }}>
             {money(trip.spent, currency)} / {money(trip.kittyTarget, currency)}
@@ -227,10 +251,11 @@ function DonutRing({ pct }: { pct: number }) {
 }
 
 /** Overlapping member avatars + a "+N" overflow chip. */
-function AvatarStack({ count }: { count: number }) {
+type Member = { initials: string; avatarColor: string; imageUrl?: string };
+function AvatarStack({ members }: { members: Member[] }) {
   const colors = useColors();
-  const shown = STACK.slice(0, 3);
-  const overflow = Math.max(count - shown.length, 0);
+  const shown = members.slice(0, 3);
+  const overflow = Math.max(members.length - shown.length, 0);
 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -244,7 +269,7 @@ function AvatarStack({ count }: { count: number }) {
             borderRadius: 999,
           }}
         >
-          <Avatar initials={m.initials} color={m.color} size={32} />
+          <Avatar initials={m.initials} color={m.avatarColor} imageUrl={m.imageUrl} size={32} />
         </View>
       ))}
       {overflow > 0 ? (
@@ -323,6 +348,24 @@ function EmptyState() {
         Start one when you're ready. Add your friends, pool a kitty, and Tide keeps it all fair.
       </AppText>
       <Button title="Create your first trip" onPress={() => router.push('/trip/create')} />
+      <Pressable
+        onPress={() => router.push('/trip/join')}
+        hitSlop={8}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8,
+          paddingVertical: 16,
+          marginTop: 6,
+          opacity: pressed ? 0.6 : 1,
+        })}
+      >
+        <LogIn size={18} color={colors.dusk} />
+        <AppText variant="body" weight={600} tone="dusk">
+          Join with a code
+        </AppText>
+      </Pressable>
     </View>
   );
 }
