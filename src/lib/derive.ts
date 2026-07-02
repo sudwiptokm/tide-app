@@ -56,28 +56,17 @@ export type LedgerRow<M extends { userId: string; contributed: number } = Member
   member: M;
   contributed: number;
   share: number;
-  /** contributed − share. positive = gets money back, negative = owes. */
-  position: number;
 };
 
-/**
- * Final positions for every member, payouts excluded, so the numbers stay
- * meaningful after a trip is fully settled. Sorted receivers-first.
- */
+/** Per-member paid vs share, using the authoritative expense-share sum. */
 export function buildLedger<M extends { userId: string; contributed: number }>(
   members: M[],
   expenses: Expense[],
 ): LedgerRow<M>[] {
-  return members
-    .map((member) => {
-      const share = memberShareTotal(member.userId, expenses);
-      return {
-        userId: member.userId,
-        member,
-        contributed: round2(member.contributed),
-        share,
-        position: round2(member.contributed - share),
-      };
-    })
-    .sort((a, b) => b.position - a.position);
+  return members.map((member) => ({
+    userId: member.userId,
+    member,
+    contributed: round2(member.contributed),
+    share: memberShareTotal(member.userId, expenses),
+  }));
 }

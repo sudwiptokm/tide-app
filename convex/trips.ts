@@ -2,7 +2,7 @@ import { v } from 'convex/values';
 import { mutation, query, type QueryCtx } from './_generated/server';
 import type { Doc, Id } from './_generated/dataModel';
 import { requireUser } from './users';
-import { round2 } from './lib/settle';
+import { round2 } from './lib/money';
 
 const currency = v.union(v.literal('£'), v.literal('$'), v.literal('€'));
 
@@ -170,8 +170,19 @@ export const myTrips = query({
       const trip = await ctx.db.get(m.tripId);
       if (!trip) continue;
       const { collected, spent } = await totals(ctx, trip._id);
-      const memberCount = (await membersOf(ctx, trip._id)).length;
-      trips.push({ ...trip, collected, spent, remaining: round2(collected - spent), memberCount });
+      const roster = await membersOf(ctx, trip._id);
+      trips.push({
+        ...trip,
+        collected,
+        spent,
+        remaining: round2(collected - spent),
+        memberCount: roster.length,
+        members: roster.map((m) => ({
+          initials: m.initials,
+          avatarColor: m.avatarColor,
+          imageUrl: m.imageUrl,
+        })),
+      });
     }
     return trips;
   },
@@ -196,13 +207,23 @@ export const get = query({
       .query('contributions')
       .withIndex('by_trip', (q) => q.eq('tripId', args.tripId))
       .collect();
+    const payouts = await ctx.db
+      .query('payouts')
+      .withIndex('by_trip', (q) => q.eq('tripId', args.tripId))
+      .collect();
 
-    const nets = computeNets(members, expenses, contributions);
+    const nets = computeNets(members, expenses, contributions, payouts);
     const collected = round2(contributions.reduce((a, c) => a + c.amount, 0));
     const spent = round2(expenses.reduce((a, e) => a + e.amount, 0));
+    const paidOut = round2(payouts.reduce((a, p) => a + p.amount, 0));
+    const potCash = round2(collected - spent - paidOut);
+    const status = trip.status ?? (trip.settled ? 'closed' : 'open');
     const contributedBy: Record<string, number> = {};
     for (const c of contributions)
       contributedBy[c.userId] = round2((contributedBy[c.userId] ?? 0) + c.amount);
+    const paidOutBy: Record<string, number> = {};
+    for (const p of payouts)
+      paidOutBy[p.userId] = round2((paidOutBy[p.userId] ?? 0) + p.amount);
 
     return {
       trip,
@@ -210,12 +231,16 @@ export const get = query({
       members: members.map((m) => ({
         ...m,
         contributed: contributedBy[m.userId] ?? 0,
+        claimed: paidOutBy[m.userId] ?? 0,
         net: nets[m.userId] ?? 0,
       })),
       collected,
       spent,
       remaining: round2(collected - spent),
       myNet: nets[user._id] ?? 0,
+      potCash,
+      paidOut,
+      status,
     };
   },
 });
@@ -255,11 +280,12 @@ async function totals(ctx: QueryCtx, tripId: Id<'trips'>) {
   };
 }
 
-/** net balance = contributed − (sum of their shares). positive = to receive. */
+/** net = contributed − share − payouts. positive = still to receive. */
 export function computeNets(
   members: { userId: Id<'users'> }[],
   expenses: Doc<'expenses'>[],
   contributions: Doc<'contributions'>[],
+  payouts: Doc<'payouts'>[] = [],
 ): Record<string, number> {
   const nets: Record<string, number> = {};
   for (const m of members) {
@@ -268,7 +294,10 @@ export function computeNets(
       .reduce((a, c) => a + c.amount, 0);
     let share = 0;
     for (const e of expenses) for (const s of e.shares) if (s.userId === m.userId) share += s.amount;
-    nets[m.userId] = round2(contributed - share);
+    const paidOut = payouts
+      .filter((p) => p.userId === m.userId)
+      .reduce((a, p) => a + p.amount, 0);
+    nets[m.userId] = round2(contributed - share - paidOut);
   }
   return nets;
 }
