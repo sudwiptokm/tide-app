@@ -50,3 +50,31 @@ export function kittySpent(expenses: Expense[]): number {
 export function kittyCollected(contributions: Contribution[]): number {
   return round2(contributions.reduce((a, c) => a + c.amount, 0));
 }
+
+export type LedgerRow = {
+  userId: Member['userId'];
+  member: Member;
+  contributed: number;
+  share: number;
+  /** contributed − share. positive = gets money back, negative = owes. */
+  position: number;
+};
+
+/**
+ * Final positions for every member, payouts excluded, so the numbers stay
+ * meaningful after a trip is fully settled. Sorted receivers-first.
+ */
+export function buildLedger(members: Member[], expenses: Expense[]): LedgerRow[] {
+  return members
+    .map((member) => {
+      const share = memberShareTotal(member.userId, expenses);
+      return {
+        userId: member.userId,
+        member,
+        contributed: round2(member.contributed),
+        share,
+        position: round2(member.contributed - share),
+      };
+    })
+    .sort((a, b) => b.position - a.position);
+}
