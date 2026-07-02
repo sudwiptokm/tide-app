@@ -1,9 +1,13 @@
-import { Pressable, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from 'convex/react';
-import { ArrowUp, MoreHorizontal, Plus, Scale, Users } from 'lucide-react-native';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
+import { ArrowUp, MoreHorizontal, Plus, Scale, Share as ShareIcon, Users } from 'lucide-react-native';
 
 import { api, type Id } from '@/lib/api';
+import type { Currency } from '@/data/types';
 import { ExpenseRow } from '@/components/ExpenseRow';
 import { BackButton } from '@/components/ui/BackButton';
 import { Button } from '@/components/ui/Button';
@@ -23,6 +27,9 @@ export default function Dashboard() {
   const tripId = id as Id<'trips'>;
   const data = useQuery(api.trips.get, { tripId });
   const expenses = useQuery(api.expenses.list, { tripId });
+  // "Ask the group first" dismisses the top-up prompt back to the normal
+  // dashboard for this session, even while the kitty is still low.
+  const [askedGroup, setAskedGroup] = useState(false);
 
   if (!data) {
     return (
@@ -37,7 +44,7 @@ export default function Dashboard() {
     );
   }
 
-  const { trip, members, collected, spent, remaining, myNet, currentUserId } = data;
+  const { trip, members, collected, spent, remaining, myNet, currentUserId, status } = data;
   const isTreasurer =
     members.find((m) => m.userId === currentUserId)?.role === 'treasurer';
   const currency = trip.currency;
@@ -46,27 +53,56 @@ export default function Dashboard() {
   const nameOf = (uid: string) => members.find((m) => m.userId === uid)?.displayName;
 
   return (
-    <Screen gradient>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-        <BackButton />
-        <AppText variant="label" weight={600} numberOfLines={1} style={{ flex: 1, textAlign: 'center', marginHorizontal: 8 }}>
-          {trip.name}
-        </AppText>
-        <Pressable
-          onPress={() => router.push(`/trip/${id}/receipts`)}
-          hitSlop={12}
-          style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
-        >
-          <MoreHorizontal size={22} color={colors.muted} />
-        </Pressable>
-      </View>
-
+    <Screen
+      gradient
+      header={
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+          <BackButton />
+          <AppText variant="label" weight={600} numberOfLines={1} style={{ flex: 1, textAlign: 'center', marginHorizontal: 8 }}>
+            {trip.name}
+          </AppText>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Pressable
+              onPress={() =>
+                exportExpensesPdf({
+                  tripName: trip.name,
+                  currency,
+                  expenses: expenses ?? [],
+                  nameOf,
+                })
+              }
+              hitSlop={12}
+              style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <ShareIcon size={20} color={colors.muted} />
+            </Pressable>
+            <Pressable
+              onPress={() => router.push(status === 'closed' ? `/trip/${id}/dues` : `/trip/${id}/close`)}
+              hitSlop={12}
+              style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <MoreHorizontal size={22} color={colors.muted} />
+            </Pressable>
+          </View>
+        </View>
+      }
+    >
       <AppText variant="titleLg" center style={{ marginBottom: 4 }}>
         {trip.name}
       </AppText>
       <AppText variant="bodySm" tone="muted" center style={{ marginBottom: 18 }}>
-        12–19 May · {members.length} {members.length === 1 ? 'friend' : 'friends'}
+        {members.length} {members.length === 1 ? 'member' : 'members'}
       </AppText>
+
+      {status === 'closed' ? (
+        <Pressable onPress={() => router.push(`/trip/${id}/dues`)}>
+          <Card style={{ marginBottom: 14, backgroundColor: colors.sageBg, borderColor: 'transparent', paddingVertical: 14 }}>
+            <AppText variant="bodySm" weight={700} style={{ color: colors.sage }}>
+              Trip closed{trip.settled ? ' · settled ✓' : ' · tap to settle dues'}
+            </AppText>
+          </Card>
+        </Pressable>
+      ) : null}
 
       <View style={{ alignItems: 'center', marginBottom: 6 }}>
         {isTreasurer ? (
@@ -87,7 +123,7 @@ export default function Dashboard() {
         </View>
       ) : null}
 
-      {low ? (
+      {low && status !== 'closed' && !askedGroup ? (
         <View style={{ marginTop: 18 }}>
           <Card style={{ marginBottom: 18, backgroundColor: colors.terraBg, borderColor: 'transparent', flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 }}>
             <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: colors.terracotta, alignItems: 'center', justifyContent: 'center' }}>
@@ -144,9 +180,11 @@ export default function Dashboard() {
           </View>
 
           <Button title="Top up the kitty · £600" onPress={() => router.push(`/add/contribution?tripId=${id}`)} />
-          <AppText variant="bodySm" tone="muted" center weight={500} style={{ marginTop: 14 }}>
-            Ask the group first
-          </AppText>
+          <Pressable onPress={() => setAskedGroup(true)} hitSlop={12} style={{ marginTop: 14 }}>
+            <AppText variant="bodySm" tone="muted" center weight={500}>
+              Ask the group first
+            </AppText>
+          </Pressable>
         </View>
       ) : (
         <>
@@ -184,17 +222,24 @@ export default function Dashboard() {
           </Card>
 
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
-        <QuickAction label="Add expense" icon={<Plus size={20} color={colors.terracotta} />} bg={colors.terraBg} onPress={() => router.push(`/add/expense?tripId=${id}`)} />
-        <QuickAction label="Contribute" icon={<ArrowUp size={20} color={colors.sage} />} bg={colors.sageBg} onPress={() => router.push(`/add/contribution?tripId=${id}`)} />
+        {status !== 'closed' ? (
+          <>
+            <QuickAction label="Add expense" icon={<Plus size={20} color={colors.terracotta} />} bg={colors.terraBg} onPress={() => router.push(`/add/expense?tripId=${id}`)} />
+            <QuickAction label="Contribute" icon={<ArrowUp size={20} color={colors.sage} />} bg={colors.sageBg} onPress={() => router.push(`/add/contribution?tripId=${id}`)} />
+          </>
+        ) : null}
         <QuickAction label="Members" icon={<Users size={20} color={colors.dusk} />} bg={colors.duskBg} onPress={() => router.push(`/trip/${id}/members`)} />
-        <QuickAction label="Settle up" icon={<Scale size={20} color={colors.gold} />} bg={colors.well} onPress={() => router.push(`/trip/${id}/settle`)} />
+        <QuickAction label="Cash out" icon={<ArrowUp size={20} color={colors.gold} />} bg={colors.well} onPress={() => router.push(`/trip/${id}/cash-out`)} />
+        {status === 'closed' ? (
+          <QuickAction label="Final split" icon={<Scale size={20} color={colors.dusk} />} bg={colors.duskBg} onPress={() => router.push(`/trip/${id}/ledger`)} />
+        ) : null}
       </View>
 
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, paddingHorizontal: 4 }}>
         <AppText variant="label" tone="muted" weight={600}>
           RECENT
         </AppText>
-        <Pressable onPress={() => router.push(`/trip/${id}/balances`)}>
+        <Pressable onPress={() => router.push(`/trip/${id}/history`)}>
           <AppText variant="label" tone="dusk" weight={600}>
             See all
           </AppText>
@@ -227,6 +272,105 @@ export default function Dashboard() {
       )}
     </Screen>
   );
+}
+
+// ── PDF export ───────────────────────────────────────────────────────────────
+
+type ExportExpense = {
+  _id: string;
+  _creationTime: number;
+  title: string;
+  category: string;
+  amount: number;
+  paidBy: string;
+};
+
+function esc(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/** dd MMM yyyy · HH:mm from an epoch-ms timestamp. */
+function fmtDateTime(ms: number): { date: string; time: string } {
+  const d = new Date(ms);
+  const date = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+  return { date, time };
+}
+
+function buildExpensesHtml(
+  tripName: string,
+  currency: Currency,
+  expenses: ExportExpense[],
+  nameOf: (uid: string) => string | undefined,
+): string {
+  // Chronological (oldest → newest) reads like a statement.
+  const rows = [...expenses].sort((a, b) => a._creationTime - b._creationTime);
+  const total = rows.reduce((sum, e) => sum + e.amount, 0);
+  const generated = fmtDateTime(Date.now());
+
+  const body = rows.length
+    ? rows
+        .map((e) => {
+          const { date, time } = fmtDateTime(e._creationTime);
+          return `<tr>
+            <td>${date}<br/><span class="muted">${time}</span></td>
+            <td>${esc(e.title)}</td>
+            <td>${esc(e.category)}</td>
+            <td>${esc(nameOf(e.paidBy) ?? '—')}</td>
+            <td class="amt">${esc(money(e.amount, currency))}</td>
+          </tr>`;
+        })
+        .join('')
+    : `<tr><td colspan="5" class="muted" style="text-align:center;padding:24px">No expenses recorded.</td></tr>`;
+
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <style>
+      * { box-sizing: border-box; }
+      body { font-family: -apple-system, Helvetica, Arial, sans-serif; color: #3B3E47; margin: 32px; }
+      h1 { font-size: 24px; margin: 0 0 4px; }
+      .sub { color: #74766F; font-size: 12px; margin: 0 0 24px; }
+      table { width: 100%; border-collapse: collapse; font-size: 12px; }
+      th { text-align: left; text-transform: uppercase; letter-spacing: 0.5px; font-size: 10px;
+           color: #74766F; border-bottom: 1.5px solid #E0DACE; padding: 8px 10px; }
+      td { padding: 10px; border-bottom: 1px solid #EFE7DA; vertical-align: top; }
+      .amt { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+      .muted { color: #9A978F; }
+      tfoot td { font-weight: 700; border-top: 2px solid #3B3E47; border-bottom: none; padding-top: 12px; }
+    </style></head><body>
+    <h1>${esc(tripName)} — Expenses</h1>
+    <p class="sub">${rows.length} ${rows.length === 1 ? 'expense' : 'expenses'} · Generated ${generated.date} at ${generated.time}</p>
+    <table>
+      <thead><tr><th>Date &amp; time</th><th>Description</th><th>Category</th><th>Paid by</th><th class="amt">Amount</th></tr></thead>
+      <tbody>${body}</tbody>
+      <tfoot><tr><td colspan="4">Total spent</td><td class="amt">${esc(money(total, currency))}</td></tr></tfoot>
+    </table>
+  </body></html>`;
+}
+
+async function exportExpensesPdf(opts: {
+  tripName: string;
+  currency: Currency;
+  expenses: ExportExpense[];
+  nameOf: (uid: string) => string | undefined;
+}): Promise<void> {
+  try {
+    const html = buildExpensesHtml(opts.tripName, opts.currency, opts.expenses, opts.nameOf);
+    const { uri } = await Print.printToFileAsync({ html });
+    if (await Sharing.isAvailableAsync()) {
+      await Sharing.shareAsync(uri, {
+        mimeType: 'application/pdf',
+        UTI: 'com.adobe.pdf',
+        dialogTitle: `${opts.tripName} — Expenses`,
+      });
+    }
+  } catch {
+    Alert.alert('Export failed', 'Could not generate the PDF. Please try again.');
+  }
 }
 
 function QuickAction({ label, icon, bg, onPress }: { label: string; icon: React.ReactNode; bg: string; onPress: () => void }) {
