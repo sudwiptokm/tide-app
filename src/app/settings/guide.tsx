@@ -12,7 +12,7 @@ import { useColors, useTheme } from '@/theme/ThemeProvider';
 const { width } = Dimensions.get('window');
 const STAGE_H = 280;
 
-type Step = { title: string; body: string; scene: BlobCfg[] };
+type Step = { title: string; body: string; scene: BlobCfg[]; coin?: { label: string; cfg: BlobCfg } };
 
 const STEPS: Step[] = [
   {
@@ -38,8 +38,8 @@ const STEPS: Step[] = [
     body: 'Everyone chips in up front. The treasurer holds the pool and Tide tracks every contribution as it lands.',
     scene: [
       { size: 170, c1: '#E9B488', c2: '#B0623C', organic: true, dur: 8500, lift: 14, scaleAmt: 0.03 },
-      { size: 56, c1: '#9ECBB0', c2: '#5E8C72', pos: { left: 34, top: 30 }, dur: 6500, delay: 400, lift: 9 },
     ],
+    coin: { label: '£', cfg: { size: 56, c1: '#9ECBB0', c2: '#5E8C72', pos: { left: 34, top: 30 }, dur: 6500, delay: 400, lift: 9 } },
   },
   {
     title: 'Log expenses as you go',
@@ -58,7 +58,6 @@ const STEPS: Step[] = [
   },
 ];
 
-// The £ coin lives on the kitty step (index 2); rendered separately as a CoinBlob.
 export default function Guide() {
   const colors = useColors();
   const { reduceMotion } = useTheme();
@@ -102,12 +101,12 @@ export default function Guide() {
               {s.scene.map((cfg, j) => (
                 <Blob key={j} cfg={cfg} gid={`g${i}b${j}`} reduceMotion={reduceMotion} />
               ))}
-              {i === 2 ? (
+              {s.coin ? (
                 <CoinBlob
-                  cfg={{ size: 56, c1: '#9ECBB0', c2: '#5E8C72', pos: { left: 34, top: 30 }, dur: 6500, delay: 400, lift: 9 }}
-                  gid="guide-pound"
+                  cfg={s.coin.cfg}
+                  gid={`g${i}coin`}
                   reduceMotion={reduceMotion}
-                  label="£"
+                  label={s.coin.label}
                 />
               ) : null}
             </View>
