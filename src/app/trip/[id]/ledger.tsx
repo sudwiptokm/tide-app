@@ -12,7 +12,7 @@ import { buildLedger, type LedgerRow } from '@/lib/derive';
 import { money } from '@/lib/format';
 import { useColors } from '@/theme/ThemeProvider';
 import { fonts, radius } from '@/theme/tokens';
-import type { Member, Expense } from '@/data/types';
+import type { Expense } from '@/data/types';
 
 const EPS = 0.005;
 
@@ -41,7 +41,8 @@ export default function Ledger() {
   const currency = trip.currency;
   const perPerson = spent / Math.max(members.length, 1);
 
-  const rows = buildLedger(members as unknown as Member[], expenses as unknown as Expense[]);
+  // Convex doc shape is structurally compatible with Expense[]; cast bridges the generated→app-type gap.
+  const rows = buildLedger(members, expenses as unknown as Expense[]);
   const maxMag = Math.max(...rows.map((r) => Math.abs(r.position)), 1);
 
   const settled = trip.settled;
@@ -123,12 +124,14 @@ function Divider() {
   );
 }
 
+type ConvexMember = NonNullable<ReturnType<typeof useQuery<typeof api.trips.get>>>['members'][number];
+
 function LedgerRowItem({
   row,
   currency,
   maxMag,
 }: {
-  row: LedgerRow;
+  row: LedgerRow<ConvexMember>;
   currency: NonNullable<ReturnType<typeof useQuery<typeof api.trips.get>>>['trip']['currency'];
   maxMag: number;
 }) {
@@ -161,7 +164,7 @@ function LedgerRowItem({
           <Avatar
             initials={member.initials}
             color={member.avatarColor}
-            imageUrl={(member as Member & { imageUrl?: string }).imageUrl}
+            imageUrl={member.imageUrl}
             size={38}
             treasurer={member.role === 'treasurer'}
           />
