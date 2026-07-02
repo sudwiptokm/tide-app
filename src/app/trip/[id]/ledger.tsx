@@ -39,12 +39,11 @@ export default function Ledger() {
 
   const { trip, members, spent, collected } = data;
   const currency = trip.currency;
-  const perPerson = spent / Math.max(members.length, 1);
 
   // Convex doc shape is structurally compatible with Expense[]; cast bridges the generated→app-type gap.
   const rows = buildLedger(members, expenses as unknown as Expense[]);
+  // Sort by remaining balance (net): receivers first, owers last, even in the middle.
   rows.sort((a, b) => b.member.net - a.member.net);
-  const maxMag = Math.max(...rows.map((r) => Math.abs(r.member.net)), 1);
 
   const settled = trip.settled;
 
@@ -86,19 +85,17 @@ export default function Ledger() {
         </View>
       </View>
 
-      {/* Summary card */}
+      {/* Summary card — trip-level totals only; per-person split lives in each row below. */}
       <Card style={{ flexDirection: 'row', marginBottom: 16, paddingVertical: 16 }}>
         <StatCell label="Total spent" value={money(spent, currency)} />
         <Divider />
         <StatCell label="Collected" value={money(collected, currency)} />
-        <Divider />
-        <StatCell label="Per person" value={money(perPerson, currency)} />
       </Card>
 
-      {/* Per-member rows */}
-      <View style={{ gap: 22 }}>
+      {/* Per-member breakdown */}
+      <View style={{ gap: 12 }}>
         {rows.map((row) => (
-          <LedgerRowItem key={row.userId} row={row} currency={currency} maxMag={maxMag} />
+          <LedgerRowItem key={row.userId} row={row} currency={currency} />
         ))}
       </View>
     </Screen>
@@ -126,107 +123,78 @@ function Divider() {
 }
 
 type ConvexMember = NonNullable<ReturnType<typeof useQuery<typeof api.trips.get>>>['members'][number];
+type Currency = NonNullable<ReturnType<typeof useQuery<typeof api.trips.get>>>['trip']['currency'];
+
+/** One label/value line inside a member's breakdown block. */
+function Line({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      <AppText variant="bodySm" tone="muted">
+        {label}
+      </AppText>
+      <AppText variant="money" style={{ fontSize: 15 }}>
+        {value}
+      </AppText>
+    </View>
+  );
+}
 
 function LedgerRowItem({
   row,
   currency,
-  maxMag,
 }: {
   row: LedgerRow<ConvexMember>;
-  currency: NonNullable<ReturnType<typeof useQuery<typeof api.trips.get>>>['trip']['currency'];
-  maxMag: number;
+  currency: Currency;
 }) {
   const colors = useColors();
   const { member, contributed, share } = row;
-  const displayNet = member.net;
-  const positive = displayNet > EPS;
-  const negative = displayNet < -EPS;
-  const pct = Math.min(Math.abs(displayNet) / maxMag, 1);
-  const amountColor = positive ? colors.sage : negative ? colors.terracotta : colors.dim;
-  const fillColor = amountColor;
+  const claimed = member.claimed;
+  const due = member.net; // paid − share − claimed
+  const positive = due > EPS;
+  const negative = due < -EPS;
+  const dueColor = positive ? colors.sage : negative ? colors.terracotta : colors.dim;
 
-  const amountLabel = positive
-    ? `+${money(Math.abs(displayNet), currency)}`
+  const dueLabel = positive
+    ? `+${money(Math.abs(due), currency)} · to receive`
     : negative
-    ? `−${money(Math.abs(displayNet), currency)}`
+    ? `−${money(Math.abs(due), currency)} · to pay`
     : `${money(0, currency)} · even`;
 
   return (
-    <View>
-      <View
-        style={{
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 8,
-        }}
-      >
-        {/* Left: avatar + name + sub-line */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, flex: 1 }}>
-          <Avatar
-            initials={member.initials}
-            color={member.avatarColor}
-            imageUrl={member.imageUrl}
-            size={38}
-            treasurer={member.role === 'treasurer'}
-          />
-          <View style={{ flex: 1 }}>
-            <AppText variant="body" weight={600} style={{ fontSize: 17 }}>
-              {member.displayName}
-              {member.role === 'treasurer' ? ' 👑' : ''}
-            </AppText>
-            <AppText variant="meta" tone="muted" style={{ marginTop: 2 }}>
-              paid {money(contributed, currency)} · share {money(share, currency)}
-            </AppText>
-          </View>
-        </View>
-
-        {/* Right: big amount */}
-        <AppText
-          style={{
-            fontFamily: fonts.display,
-            fontSize: 21,
-            letterSpacing: -0.3,
-            color: amountColor,
-          }}
-        >
-          {amountLabel}
+    <Card style={{ gap: 10, paddingVertical: 16 }}>
+      {/* Header: avatar + name */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
+        <Avatar
+          initials={member.initials}
+          color={member.avatarColor}
+          imageUrl={member.imageUrl}
+          size={38}
+          treasurer={member.role === 'treasurer'}
+        />
+        <AppText variant="body" weight={600} style={{ fontSize: 17, flex: 1 }}>
+          {member.displayName}
+          {member.role === 'treasurer' ? ' 👑' : ''}
         </AppText>
       </View>
 
-      {/* Proportional bar */}
-      <View
-        style={{
-          height: 11,
-          backgroundColor: colors.well,
-          borderRadius: 999,
-          overflow: 'hidden',
-          flexDirection: 'row',
-          justifyContent: positive ? 'flex-end' : 'flex-start',
-        }}
-      >
-        {positive || negative ? (
-          <View
-            style={{
-              width: `${pct * 100}%`,
-              height: '100%',
-              backgroundColor: fillColor,
-              borderRadius: 999,
-            }}
-          />
-        ) : (
-          <View
-            style={{
-              position: 'absolute',
-              left: '50%',
-              top: 0,
-              bottom: 0,
-              width: 2,
-              backgroundColor: colors.dim,
-            }}
-          />
-        )}
+      {/* Breakdown: paid − share − claimed = due */}
+      <View style={{ gap: 7 }}>
+        <Line label="Paid" value={money(contributed, currency)} />
+        <Line label="Share" value={money(share, currency)} />
+        <Line label="Claimed" value={money(claimed, currency)} />
       </View>
-    </View>
+
+      <View style={{ height: 1, backgroundColor: colors.hairline }} />
+
+      {/* Due */}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <AppText variant="body" weight={700}>
+          Due
+        </AppText>
+        <AppText style={{ fontFamily: fonts.display, fontSize: 19, letterSpacing: -0.3, color: dueColor }}>
+          {dueLabel}
+        </AppText>
+      </View>
+    </Card>
   );
 }
