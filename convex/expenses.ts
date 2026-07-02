@@ -1,7 +1,7 @@
 import { v } from 'convex/values';
 import { mutation, query } from './_generated/server';
 import { requireUser } from './users';
-import { round2 as money2 } from './lib/settle';
+import { round2 as money2 } from './lib/money';
 
 const category = v.union(
   v.literal('Stay'),
@@ -31,6 +31,58 @@ export const get = query({
   },
 });
 
+// Short-lived signed URL the client POSTs the receipt image to.
+export const generateUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => {
+    await requireUser(ctx);
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+// Resolve a stored receipt to a viewable URL (null if missing).
+export const receiptUrl = query({
+  args: { receiptId: v.id('_storage') },
+  handler: async (ctx, args) => {
+    await requireUser(ctx);
+    return await ctx.storage.getUrl(args.receiptId);
+  },
+});
+
+// All expenses in a trip that have a receipt, with resolved image URLs.
+export const withReceipts = query({
+  args: { tripId: v.id('trips') },
+  handler: async (ctx, args) => {
+    await requireUser(ctx);
+    const expenses = await ctx.db
+      .query('expenses')
+      .withIndex('by_trip', (q) => q.eq('tripId', args.tripId))
+      .order('desc')
+      .collect();
+    const withReceipt = expenses.filter((e) => e.receiptId);
+    return await Promise.all(
+      withReceipt.map(async (e) => ({
+        expenseId: e._id,
+        title: e.title,
+        amount: e.amount,
+        url: await ctx.storage.getUrl(e.receiptId!),
+      })),
+    );
+  },
+});
+
+// Attach (or replace) a receipt on an existing expense.
+export const setReceipt = mutation({
+  args: { expenseId: v.id('expenses'), receiptId: v.id('_storage') },
+  handler: async (ctx, args) => {
+    await requireUser(ctx);
+    const expense = await ctx.db.get(args.expenseId);
+    if (!expense) throw new Error('Expense not found');
+    if (expense.receiptId) await ctx.storage.delete(expense.receiptId);
+    await ctx.db.patch(args.expenseId, { receiptId: args.receiptId });
+  },
+});
+
 export const add = mutation({
   args: {
     tripId: v.id('trips'),
@@ -42,9 +94,16 @@ export const add = mutation({
     shares: v.array(v.object({ userId: v.id('users'), amount: v.number() })),
     splitNote: v.optional(v.string()),
     note: v.optional(v.string()),
+    receiptId: v.optional(v.id('_storage')),
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
+
+    const trip = await ctx.db.get(args.tripId);
+    if (!trip) throw new Error('Trip not found');
+    if ((trip.status ?? (trip.settled ? 'closed' : 'open')) === 'closed') {
+      throw new Error('Trip is closed');
+    }
 
     // Validate shares sum to the total (within a penny).
     const sum = args.shares.reduce((a, s) => a + s.amount, 0);
@@ -62,6 +121,7 @@ export const add = mutation({
       shares: args.shares.map((s) => ({ userId: s.userId, amount: money2(s.amount) })),
       splitNote: args.splitNote,
       note: args.note,
+      receiptId: args.receiptId,
     });
     await ctx.db.insert('activity', {
       tripId: args.tripId,

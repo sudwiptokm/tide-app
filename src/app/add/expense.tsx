@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, InteractionManager, Keyboard, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery } from 'convex/react';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Bus, Camera, Delete, Leaf, Mountain, Tent } from 'lucide-react-native';
+import { Image } from 'expo-image';
+import { File, UploadType } from 'expo-file-system';
+import * as ImagePicker from 'expo-image-picker';
+import { Bus, Camera, Check, ChevronDown, Leaf, Mountain, Tent } from 'lucide-react-native';
 
 import { Avatar } from '@/components/ui/Avatar';
 import { Card } from '@/components/ui/Card';
@@ -37,11 +39,11 @@ const SPLIT_MODES: { label: string; value: SplitMode }[] = [
 
 export default function AddExpense() {
   const colors = useColors();
-  const insets = useSafeAreaInsets();
   const { tripId: tripIdParam } = useLocalSearchParams<{ tripId: string }>();
   const tripId = tripIdParam as Id<'trips'>;
-  const data = useQuery(api.trips.get, { tripId });
+  const data = useQuery(api.trips.get, tripId ? { tripId } : 'skip');
   const addExpense = useMutation(api.expenses.add);
+  const generateUploadUrl = useMutation(api.expenses.generateUploadUrl);
 
   const [title, setTitle] = useState('');
   const [amountStr, setAmountStr] = useState('');
@@ -50,6 +52,21 @@ export default function AddExpense() {
   const [included, setIncluded] = useState<Id<'users'>[]>([]);
   const [mode, setMode] = useState<SplitMode>('equal');
   const [custom, setCustom] = useState<Record<string, string>>({});
+  const [receiptUri, setReceiptUri] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const pickReceipt = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('Permission needed', 'Allow photo access to attach a receipt.');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.8,
+    });
+    if (!result.canceled) setReceiptUri(result.assets[0].uri);
+  };
 
   // Seed paidBy / included once trip data has loaded.
   useEffect(() => {
@@ -77,20 +94,34 @@ export default function AddExpense() {
   const balanced = isEqual || Math.abs(remaining) < 0.01;
   const valid = amount > 0 && included.length > 0 && balanced;
 
-  // ---- keypad (Equal mode only — Custom uses per-row inputs) ----
-  const onKey = (k: string) => {
-    setAmountStr((prev) => {
-      if (k === 'del') return prev.slice(0, -1);
-      if (k === '.') return prev.includes('.') ? prev : prev === '' ? '0.' : prev + '.';
-      // limit to 2 decimal places
-      if (prev.includes('.') && prev.split('.')[1]?.length >= 2) return prev;
-      return prev + k;
-    });
+  // ---- Total is entered via the OS keypad: tap the big figure to focus a
+  // hidden input. Works in every split mode. ----
+  const amountRef = useRef<TextInput>(null);
+
+  // Sanitize to digits + one dot + max 2 decimals.
+  const onAmountChange = (v: string) => {
+    let s = v.replace(/[^0-9.]/g, '');
+    const dot = s.indexOf('.');
+    if (dot !== -1) {
+      const intPart = s.slice(0, dot);
+      const decPart = s.slice(dot + 1).replace(/\./g, '').slice(0, 2);
+      s = `${intPart}.${decPart}`;
+    }
+    setAmountStr(s);
   };
+
+  // Open the keypad on the amount as soon as the screen settles.
+  const didFocus = useRef(false);
+  useEffect(() => {
+    if (!data || didFocus.current) return;
+    didFocus.current = true;
+    const task = InteractionManager.runAfterInteractions(() => amountRef.current?.focus());
+    return () => task.cancel();
+  }, [data]);
 
   if (data === undefined) {
     return (
-      <Screen scroll={false}>
+      <Screen scroll={false} edges={false} padded={false} contentStyle={{ paddingHorizontal: 20, paddingTop: 20 }}>
         <TopBar onCancel={() => router.back()} valid={false} onSave={() => {}} />
         <AppText tone="muted" center style={{ marginTop: 40 }}>
           Loading…
@@ -101,22 +132,41 @@ export default function AddExpense() {
 
   const members = data.members;
   const currency = data.trip.currency;
-  const catColor = categoryColors[category];
-  const CatIcon = CATEGORY_ICON[category];
+  // Warn (non-blocking) when the expense outruns what the kitty holds. Only
+  // meaningful once a kitty exists; kitty-less trips shouldn't nag.
+  const kittyLeft = data.remaining;
+  const overPot = data.collected > 0 && amount > kittyLeft;
 
   const submit = async () => {
-    if (!paidBy || !valid) return;
-    await addExpense({
-      tripId,
-      title: title.trim() || `${category} expense`,
-      amount,
-      category,
-      paidBy,
-      splitType: isEqual ? 'equal' : 'custom',
-      shares,
-      splitNote: isEqual ? `Split equally · ${included.length}` : 'Custom split',
-    });
-    router.back();
+    if (!paidBy || !valid || saving) return;
+    setSaving(true);
+    try {
+      let receiptId: Id<'_storage'> | undefined;
+      if (receiptUri) {
+        const uploadUrl = await generateUploadUrl();
+        const res = await new File(receiptUri).upload(uploadUrl, {
+          uploadType: UploadType.BINARY_CONTENT,
+          mimeType: 'image/jpeg',
+        });
+        if (res.status >= 400) throw new Error('Receipt upload failed');
+        ({ storageId: receiptId } = JSON.parse(res.body));
+      }
+      await addExpense({
+        tripId,
+        title: title.trim() || `${category} expense`,
+        amount,
+        category,
+        paidBy,
+        splitType: isEqual ? 'equal' : 'custom',
+        shares,
+        splitNote: isEqual ? `Split equally · ${included.length}` : 'Custom split',
+        receiptId,
+      });
+      router.back();
+    } catch (e) {
+      Alert.alert('Could not save', e instanceof Error ? e.message : 'Try again.');
+      setSaving(false);
+    }
   };
 
   // Money figure: integer part in ink, decimals muted (matches the design).
@@ -125,8 +175,8 @@ export default function AddExpense() {
   const frac = fracRaw !== undefined ? fracRaw : null;
 
   return (
-    <Screen scroll={false} padded={false}>
-      <View style={{ flex: 1, paddingHorizontal: 20 }}>
+    <Screen scroll={false} padded={false} edges={false}>
+      <Pressable onPress={() => Keyboard.dismiss()} style={{ flex: 1, paddingHorizontal: 20, paddingTop: 20 }}>
         <TopBar onCancel={() => router.back()} valid={valid} onSave={submit} />
 
         {/* expense title (small, muted, editable) */}
@@ -144,52 +194,84 @@ export default function AddExpense() {
           }}
         />
 
-        {/* big money figure */}
-        <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start', marginTop: 4 }}>
-          <AppText style={{ fontFamily: fonts.display, fontSize: 56, color: colors.ink, letterSpacing: -1, marginTop: 4 }}>
+        {/* big money figure — tap to edit via the OS keypad */}
+        <Pressable
+          onPress={() => amountRef.current?.focus()}
+          style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'baseline', marginTop: 4 }}
+        >
+          <AppText style={{ fontFamily: fonts.display, fontSize: 44, lineHeight: 68, color: colors.ink, letterSpacing: -1 }}>
             {currency}
           </AppText>
-          <AppText style={{ fontFamily: fonts.display, fontSize: 64, color: colors.ink, letterSpacing: -1 }}>
+          <AppText style={{ fontFamily: fonts.display, fontSize: 64, lineHeight: 68, color: colors.ink, letterSpacing: -1 }}>
             {intPart || '0'}
           </AppText>
           {frac !== null ? (
-            <AppText style={{ fontFamily: fonts.display, fontSize: 64, color: colors.dim, letterSpacing: -1 }}>
+            <AppText style={{ fontFamily: fonts.display, fontSize: 64, lineHeight: 68, color: colors.dim, letterSpacing: -1 }}>
               .{frac.padEnd(2, '0').slice(0, 2)}
             </AppText>
           ) : (
-            <AppText style={{ fontFamily: fonts.display, fontSize: 64, color: colors.dim, letterSpacing: -1 }}>
+            <AppText style={{ fontFamily: fonts.display, fontSize: 64, lineHeight: 68, color: colors.dim, letterSpacing: -1 }}>
               .00
             </AppText>
           )}
-        </View>
+        </Pressable>
+
+        {/* hidden native input backing the figure */}
+        <TextInput
+          ref={amountRef}
+          value={amountStr}
+          onChangeText={onAmountChange}
+          keyboardType="decimal-pad"
+          style={{ position: 'absolute', opacity: 0, height: 1, width: 1 }}
+        />
+        <AppText variant="meta" tone="muted" center style={{ marginTop: -6 }}>
+          Tap the amount to edit
+        </AppText>
 
         {/* category · date · receipt pill row */}
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start', gap: 10, marginTop: 14 }}>
-          {/* category picker — single pill cycling category color/icon */}
-          <View style={{ alignItems: 'center', gap: 5 }}>
-            <Pressable
-              onPress={() => setCategory((c) => CATEGORIES[(CATEGORIES.indexOf(c) + 1) % CATEGORIES.length])}
-              style={{ width: 76, height: 44, borderRadius: radius.pill, backgroundColor: catColor + '1F', alignItems: 'center', justifyContent: 'center' }}
-            >
-              <CatIcon size={20} color={catColor} />
-            </Pressable>
-            <AppText variant="meta" weight={600} style={{ color: catColor }}>
-              {category}
-            </AppText>
-          </View>
+          {/* category picker — pill opens a dropdown menu */}
+          <CategoryPicker value={category} onChange={setCategory} />
 
           <Pill label="Today" />
-          {isEqual ? (
-            <View style={{ alignItems: 'center', gap: 5 }}>
-              <Pressable style={{ paddingHorizontal: 18, height: 44, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.cardBorder, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ alignItems: 'center', gap: 5 }}>
+            <Pressable onPress={pickReceipt} style={{ paddingHorizontal: 18, height: 44, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.cardBorder, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+              {receiptUri ? (
+                <Image source={{ uri: receiptUri }} style={{ width: 44, height: 44 }} contentFit="cover" />
+              ) : (
                 <Camera size={20} color={colors.muted} />
-              </Pressable>
-              <AppText variant="meta" weight={600} tone="muted">
-                Receipt
-              </AppText>
-            </View>
-          ) : null}
+              )}
+            </Pressable>
+            <AppText variant="meta" weight={600} tone="muted">
+              {receiptUri ? 'Attached' : 'Receipt'}
+            </AppText>
+          </View>
         </View>
+
+        {/* over-pot warning — calm, non-blocking */}
+        {overPot ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              gap: 12,
+              backgroundColor: colors.terraBg,
+              borderRadius: 16,
+              padding: 14,
+              marginTop: 16,
+            }}
+          >
+            <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: colors.terracotta, alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>
+              <AppText style={{ fontFamily: fonts.uiBold, fontSize: 16, color: colors.onInk }}>!</AppText>
+            </View>
+            <AppText variant="bodySm" style={{ flex: 1, color: colors.terracotta, lineHeight: 21 }}>
+              <AppText variant="bodySm" weight={700} style={{ color: colors.terracotta }}>
+                More than the kitty holds.
+              </AppText>{' '}
+              Only {money(kittyLeft, currency)} left in the pot.
+            </AppText>
+          </View>
+        ) : null}
 
         {/* split card */}
         <Card style={{ marginTop: 18, padding: 12, gap: 14 }}>
@@ -231,7 +313,7 @@ export default function AddExpense() {
               </View>
             </>
           ) : (
-            <View style={{ gap: 4 }}>
+            <ScrollView style={{ maxHeight: 260 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 4 }}>
               {members
                 .filter((m) => included.includes(m.userId))
                 .map((m) => (
@@ -264,7 +346,7 @@ export default function AddExpense() {
                     </View>
                   </View>
                 ))}
-            </View>
+            </ScrollView>
           )}
         </Card>
 
@@ -308,16 +390,13 @@ export default function AddExpense() {
 
         <View style={{ flex: 1 }} />
 
-        {/* keypad (Equal mode) */}
-        {isEqual ? <Keypad onKey={onKey} /> : null}
-
         {/* pinned CTA */}
-        <View style={{ paddingBottom: insets.bottom + 8, paddingTop: 12 }}>
+        <View style={{ paddingBottom: 8, paddingTop: 12, backgroundColor: colors.bg }}>
           <Pressable
             onPress={submit}
             disabled={!valid}
             style={({ pressed }) => ({
-              backgroundColor: valid ? colors.primaryBg : colors.well,
+              backgroundColor: valid ? colors.primaryBg : 'transparent',
               borderRadius: radius.pill,
               minHeight: 56,
               alignItems: 'center',
@@ -330,7 +409,7 @@ export default function AddExpense() {
             </AppText>
           </Pressable>
         </View>
-      </View>
+      </Pressable>
     </Screen>
   );
 }
@@ -338,7 +417,7 @@ export default function AddExpense() {
 function TopBar({ onCancel, onSave, valid }: { onCancel: () => void; onSave: () => void; valid: boolean }) {
   const colors = useColors();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 0 }}>
       <Pressable onPress={onCancel} hitSlop={12}>
         <AppText variant="body" weight={600} tone="muted">
           Cancel
@@ -367,6 +446,94 @@ function Pill({ label }: { label: string }) {
   );
 }
 
+function CategoryPicker({ value, onChange }: { value: Category; onChange: (c: Category) => void }) {
+  const colors = useColors();
+  const anchorRef = useRef<View>(null);
+  const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const catColor = categoryColors[value];
+  const CatIcon = CATEGORY_ICON[value];
+
+  const openMenu = () => {
+    anchorRef.current?.measureInWindow((x, y, w, h) => {
+      setAnchor({ x, y, w, h });
+      setOpen(true);
+    });
+  };
+
+  return (
+    <View style={{ alignItems: 'center', gap: 5 }}>
+      <Pressable
+        ref={anchorRef}
+        onPress={openMenu}
+        style={{ width: 76, height: 44, borderRadius: radius.pill, backgroundColor: catColor + '1F', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }}
+      >
+        <CatIcon size={20} color={catColor} />
+        <ChevronDown size={14} color={catColor} />
+      </Pressable>
+      <AppText variant="meta" weight={600} style={{ color: catColor }}>
+        {value}
+      </AppText>
+
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable style={{ flex: 1 }} onPress={() => setOpen(false)}>
+          {anchor ? (
+            <View
+              style={{
+                position: 'absolute',
+                top: anchor.y + anchor.h + 6,
+                left: anchor.x + anchor.w / 2 - 90,
+                width: 180,
+                backgroundColor: colors.card,
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: colors.cardBorder,
+                paddingVertical: 6,
+                shadowColor: '#000',
+                shadowOpacity: 0.12,
+                shadowRadius: 16,
+                shadowOffset: { width: 0, height: 8 },
+                elevation: 8,
+              }}
+            >
+              {CATEGORIES.map((c) => {
+                const Icon = CATEGORY_ICON[c];
+                const cc = categoryColors[c];
+                const active = c === value;
+                return (
+                  <Pressable
+                    key={c}
+                    onPress={() => {
+                      onChange(c);
+                      setOpen(false);
+                    }}
+                    style={({ pressed }) => ({
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 12,
+                      paddingHorizontal: 14,
+                      paddingVertical: 11,
+                      backgroundColor: pressed ? colors.well : 'transparent',
+                    })}
+                  >
+                    <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: cc + '1F', alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon size={16} color={cc} />
+                    </View>
+                    <AppText variant="bodySm" weight={active ? 700 : 500} style={{ flex: 1, color: active ? colors.ink : colors.muted }}>
+                      {c}
+                    </AppText>
+                    {active ? <Check size={16} color={colors.sage} /> : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
 function SplitTabs({ value, onChange }: { value: SplitMode; onChange: (v: SplitMode) => void }) {
   const colors = useColors();
   return (
@@ -389,32 +556,3 @@ function SplitTabs({ value, onChange }: { value: SplitMode; onChange: (v: SplitM
   );
 }
 
-function Keypad({ onKey }: { onKey: (k: string) => void }) {
-  const colors = useColors();
-  const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'];
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-      {KEYS.map((k) => (
-        <Pressable
-          key={k}
-          onPress={() => onKey(k)}
-          style={({ pressed }) => ({
-            width: '31.5%',
-            height: 60,
-            borderRadius: 16,
-            backgroundColor: k === '.' || k === 'del' ? 'transparent' : colors.card,
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: pressed ? 0.7 : 1,
-          })}
-        >
-          {k === 'del' ? (
-            <Delete size={24} color={colors.muted} />
-          ) : (
-            <AppText style={{ fontFamily: fonts.uiMedium, fontSize: 26, color: colors.ink }}>{k}</AppText>
-          )}
-        </Pressable>
-      ))}
-    </View>
-  );
-}

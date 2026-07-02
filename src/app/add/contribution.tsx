@@ -24,7 +24,7 @@ export default function AddContribution() {
   const { tripId: tripIdParam } = useLocalSearchParams<{ tripId: string }>();
   const tripId = tripIdParam as Id<'trips'>;
 
-  const data = useQuery(api.trips.get, { tripId });
+  const data = useQuery(api.trips.get, tripId ? { tripId } : 'skip');
   const addContribution = useMutation(api.contributions.add);
 
   const [userId, setUserId] = useState<Id<'users'> | null>(null);
@@ -41,7 +41,7 @@ export default function AddContribution() {
 
   if (!data) {
     return (
-      <Screen>
+      <Screen edges={false} contentStyle={{ paddingTop: 20 }}>
         <Header onClose={() => router.back()} />
         <AppText variant="body" tone="muted">
           Loading…
@@ -66,7 +66,7 @@ export default function AddContribution() {
     const target = trip.kittyTarget > 0 ? trip.kittyTarget : collected;
     const pct = target > 0 ? Math.min(collected / target, 1) : 1;
     return (
-      <Screen>
+      <Screen edges={false}>
         <View style={{ alignItems: 'center', paddingTop: 28 }}>
           <View style={{ width: 116, height: 116, alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}>
             <Breathe
@@ -97,7 +97,7 @@ export default function AddContribution() {
           <AppText variant="label" tone="dim" weight={700} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>
             Kitty total
           </AppText>
-          <AppText style={{ fontFamily: fonts.display, fontSize: 46, color: colors.sage, marginTop: 6, letterSpacing: -0.5 }}>
+          <AppText style={{ fontFamily: fonts.display, fontSize: 46, lineHeight: 56, color: colors.sage, marginTop: 6, letterSpacing: -0.5, includeFontPadding: false, textAlign: 'center' }}>
             {money(kittyTotal, currency)}
           </AppText>
           <View style={{ height: 8, width: '100%', backgroundColor: colors.well, borderRadius: 5, marginTop: 16, overflow: 'hidden' }}>
@@ -140,7 +140,7 @@ export default function AddContribution() {
 
   // ---- input phase ----
   return (
-    <Screen>
+    <Screen edges={false} contentStyle={{ paddingTop: 20 }}>
       <Header onClose={() => router.back()} title="Contribute" />
 
       <AppText variant="body" tone="muted" style={{ marginBottom: 20 }}>
@@ -148,15 +148,15 @@ export default function AddContribution() {
       </AppText>
 
       <View style={{ alignItems: 'center', marginVertical: 8 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <AppText style={{ fontFamily: fonts.display, fontSize: 40, color: colors.muted }}>{currency}</AppText>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+          <AppText style={{ fontFamily: fonts.display, fontSize: 34, lineHeight: 62, color: colors.muted, marginRight: 4, includeFontPadding: false }}>{currency}</AppText>
           <TextInput
             value={amountStr}
             onChangeText={setAmountStr}
             placeholder="0.00"
             placeholderTextColor={colors.dim}
             keyboardType="decimal-pad"
-            style={{ fontFamily: fonts.display, fontSize: 52, color: colors.sage, minWidth: 120, textAlign: 'center', letterSpacing: -1 }}
+            style={{ fontFamily: fonts.display, fontSize: 52, lineHeight: 62, color: colors.sage, minWidth: 120, textAlign: 'center', letterSpacing: -1, includeFontPadding: false }}
           />
         </View>
       </View>

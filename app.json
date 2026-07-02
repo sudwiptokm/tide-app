@@ -10,7 +10,9 @@
     "backgroundColor": "#F4EEE3",
     "ios": {
       "bundleIdentifier": "com.tide.app",
-      "associatedDomains": ["applinks:tide.app"]
+      "associatedDomains": [
+        "applinks:tide.app"
+      ]
     },
     "android": {
       "package": "com.tide.app",
@@ -25,8 +27,17 @@
         {
           "action": "VIEW",
           "autoVerify": true,
-          "data": [{ "scheme": "https", "host": "tide.app", "pathPrefix": "/j" }],
-          "category": ["BROWSABLE", "DEFAULT"]
+          "data": [
+            {
+              "scheme": "https",
+              "host": "tide.app",
+              "pathPrefix": "/j"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
         }
       ]
     },
@@ -49,7 +60,8 @@
           }
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

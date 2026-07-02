@@ -87,7 +87,7 @@ export default function Insights() {
         Insights
       </AppText>
       <AppText variant="body" tone="muted" style={{ marginBottom: 18 }}>
-        {data.trip.name} · 12–19 May
+        {data.trip.name}
       </AppText>
 
       {/* Donut + legend */}

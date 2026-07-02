@@ -40,7 +40,8 @@ export function KittyRing({ spent, total, currency, size = 220 }: Props) {
           cx={size / 2}
           cy={size / 2}
           r={r}
-          stroke={colors.well}
+          stroke={arcColor}
+          strokeOpacity={0.22}
           strokeWidth={stroke}
           fill="none"
         />
@@ -63,6 +64,7 @@ export function KittyRing({ spent, total, currency, size = 220 }: Props) {
         style={{
           fontFamily: fonts.display,
           fontSize: size * 0.2,
+          lineHeight: size * 0.2 * 1.15,
           color: colors.ink,
           letterSpacing: -0.5,
           marginVertical: 2,

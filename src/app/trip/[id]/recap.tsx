@@ -84,7 +84,7 @@ export default function Recap() {
           {trip.name}
         </AppText>
         <AppText variant="bodySm" tone="muted" center>
-          12–19 May · {members.length} friends · {expenses.length} expenses
+          {members.length} {members.length === 1 ? 'member' : 'members'} · {expenses.length} {expenses.length === 1 ? 'expense' : 'expenses'}
         </AppText>
       </View>
 

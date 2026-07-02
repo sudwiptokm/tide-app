@@ -15,6 +15,7 @@ type Props = {
   contentStyle?: ViewStyle;
   edges?: boolean; // apply top safe-area padding
   bottomInset?: number; // extra bottom padding (e.g. for tab bar)
+  header?: ReactNode; // static content pinned above the scroll area
 };
 
 /** Standard screen background — sand (light) / calm-night (dark). */
@@ -26,15 +27,21 @@ export function Screen({
   contentStyle,
   edges = true,
   bottomInset = 0,
+  header,
 }: Props) {
   const colors = useColors();
   const { isDark } = useTheme();
   const insets = useSafeAreaInsets();
 
   const pad: ViewStyle = {
-    paddingTop: edges ? insets.top : 0,
+    paddingTop: header ? 0 : edges ? insets.top : 0,
     paddingHorizontal: padded ? space.screenH : 0,
     paddingBottom: (padded ? 24 : 0) + bottomInset + insets.bottom,
+  };
+
+  const headerPad: ViewStyle = {
+    paddingTop: edges ? insets.top : 0,
+    paddingHorizontal: padded ? space.screenH : 0,
   };
 
   const Background = ({ children: c }: { children: ReactNode }) =>
@@ -53,6 +60,7 @@ export function Screen({
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Background>
+        {header ? <View style={headerPad}>{header}</View> : null}
         {scroll ? (
           <ScrollView
             contentContainerStyle={[pad, contentStyle]}

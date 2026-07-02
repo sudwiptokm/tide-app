@@ -141,7 +141,7 @@ export default function JoinTrip() {
                   {preview.name}
                 </AppText>
                 <AppText variant="bodySm" tone="muted" style={{ marginTop: 4 }}>
-                  12–19 May · Portugal
+                  {preview.memberCount} {preview.memberCount === 1 ? 'member' : 'members'}
                 </AppText>
               </View>
               <View

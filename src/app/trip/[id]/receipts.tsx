@@ -1,38 +1,30 @@
-import { View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useQuery } from 'convex/react';
+import { Image } from 'expo-image';
 import { Maximize2, Plus } from 'lucide-react-native';
 
 import { BackButton } from '@/components/ui/BackButton';
 import { Card } from '@/components/ui/Card';
 import { Screen } from '@/components/ui/Screen';
 import { AppText } from '@/components/ui/Text';
+import { api, type Id } from '@/lib/api';
+import { money } from '@/lib/format';
 import { useColors, useTheme } from '@/theme/ThemeProvider';
 import { fonts, radius } from '@/theme/tokens';
-
-const RECEIPTS = [
-  { price: '£620', shade: 0 },
-  { price: '£132', shade: 1 },
-  { price: '£96', shade: 0 },
-  { price: '£48', shade: 1 },
-  { price: '£210', shade: 0 },
-  { price: '£18.90', shade: 1 },
-  { price: '£81', shade: 0 },
-  { price: '£24', shade: 1 },
-];
 
 export default function Receipts() {
   const colors = useColors();
   const { isDark } = useTheme();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const tripId = id as Id<'trips'>;
+  const receipts = useQuery(api.expenses.withReceipts, { tripId });
+  const data = useQuery(api.trips.get, { tripId });
 
-  // Striped placeholder fills — alternating warm/cool neutral, matching the mock.
-  const tileBg = (shade: number) =>
-    isDark
-      ? shade === 0
-        ? 'rgba(255,255,255,0.05)'
-        : 'rgba(255,255,255,0.07)'
-      : shade === 0
-        ? 'rgba(59,62,71,0.05)'
-        : 'rgba(59,62,71,0.08)';
-  const stripeColor = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.5)';
+  const currency = data?.trip.currency ?? '£';
+  const tileBg = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(59,62,71,0.05)';
+
+  const count = receipts?.length ?? 0;
 
   return (
     <Screen>
@@ -44,83 +36,75 @@ export default function Receipts() {
           </AppText>
         </View>
         <AppText variant="body" tone="muted">
-          {RECEIPTS.length + 1} photos
+          {count} {count === 1 ? 'photo' : 'photos'}
         </AppText>
       </View>
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-        {RECEIPTS.map((r, i) => (
-          <View
-            key={i}
+      {receipts === undefined ? (
+        <AppText variant="bodySm" tone="muted">
+          Loading…
+        </AppText>
+      ) : (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+          {receipts.map((r) => (
+            <Pressable
+              key={r.expenseId}
+              onPress={() => router.push(`/expense/${r.expenseId}`)}
+              style={{
+                width: '31%',
+                flexGrow: 1,
+                aspectRatio: 0.74,
+                borderRadius: radius.card,
+                backgroundColor: tileBg,
+                overflow: 'hidden',
+                justifyContent: 'flex-end',
+                padding: 10,
+              }}
+            >
+              {r.url ? <Image source={{ uri: r.url }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+              <AppText
+                variant="label"
+                weight={700}
+                style={{ color: '#fff', textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 4 }}
+              >
+                {money(r.amount, currency)}
+              </AppText>
+            </Pressable>
+          ))}
+
+          <Pressable
+            onPress={() => router.push(`/add/expense?tripId=${id}`)}
             style={{
               width: '31%',
               flexGrow: 1,
               aspectRatio: 0.74,
               borderRadius: radius.card,
-              backgroundColor: tileBg(r.shade),
-              overflow: 'hidden',
-              justifyContent: 'flex-end',
-              padding: 10,
+              borderWidth: 1.5,
+              borderColor: colors.dim,
+              borderStyle: 'dashed',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
             }}
           >
-            <ReceiptStripes color={stripeColor} />
-            <AppText variant="label" weight={600} tone="muted">
-              {r.price}
+            <Plus size={24} color={colors.muted} />
+            <AppText variant="bodySm" tone="muted" weight={500}>
+              Add
             </AppText>
+          </Pressable>
+        </View>
+      )}
+
+      {count > 0 ? (
+        <Card style={{ marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 }}>
+          <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: colors.duskBg, alignItems: 'center', justifyContent: 'center' }}>
+            <Maximize2 size={18} color={colors.dusk} />
           </View>
-        ))}
-
-        <View
-          style={{
-            width: '31%',
-            flexGrow: 1,
-            aspectRatio: 0.74,
-            borderRadius: radius.card,
-            borderWidth: 1.5,
-            borderColor: colors.dim,
-            borderStyle: 'dashed',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 6,
-          }}
-        >
-          <Plus size={24} color={colors.muted} />
-          <AppText variant="bodySm" tone="muted" weight={500}>
-            Add
+          <AppText variant="body" tone="muted" style={{ flex: 1 }}>
+            Tap any receipt to open the expense
           </AppText>
-        </View>
-      </View>
-
-      <Card style={{ marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 }}>
-        <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: colors.duskBg, alignItems: 'center', justifyContent: 'center' }}>
-          <Maximize2 size={18} color={colors.dusk} />
-        </View>
-        <AppText variant="body" tone="muted" style={{ flex: 1 }}>
-          Tap any receipt to zoom · pinch to inspect line items
-        </AppText>
-      </Card>
+        </Card>
+      ) : null}
     </Screen>
-  );
-}
-
-/** Diagonal stripe overlay for the placeholder thumbnails. */
-function ReceiptStripes({ color }: { color: string }) {
-  return (
-    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
-      {Array.from({ length: 9 }).map((_, i) => (
-        <View
-          key={i}
-          style={{
-            position: 'absolute',
-            top: -40,
-            bottom: -40,
-            left: i * 22 - 30,
-            width: 9,
-            backgroundColor: color,
-            transform: [{ rotate: '45deg' }],
-          }}
-        />
-      ))}
-    </View>
   );
 }

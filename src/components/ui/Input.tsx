@@ -31,6 +31,7 @@ export function Input({ label, error, right, style, ...rest }: Props) {
           borderWidth: 1,
           borderColor: error ? colors.terracotta : focused ? colors.dusk : colors.cardBorder,
           paddingHorizontal: 14,
+          paddingVertical: 14,
         }}
       >
         <TextInput
@@ -42,8 +43,10 @@ export function Input({ label, error, right, style, ...rest }: Props) {
               flex: 1,
               fontFamily: fonts.ui,
               fontSize: typeScale.body,
+              lineHeight: typeScale.body * 1.3,
               color: colors.ink,
-              paddingVertical: 14,
+              paddingVertical: 0,
+              includeFontPadding: false,
             },
             style,
           ]}

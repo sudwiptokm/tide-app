@@ -1,7 +1,7 @@
 import { v } from 'convex/values';
 import { mutation, query } from './_generated/server';
 import { requireUser } from './users';
-import { round2 } from './lib/settle';
+import { round2 } from './lib/money';
 
 export const list = query({
   args: { tripId: v.id('trips') },
@@ -21,13 +21,18 @@ export const add = mutation({
     const actor = await requireUser(ctx);
     if (args.amount <= 0) throw new Error('Amount must be positive');
 
+    const trip = await ctx.db.get(args.tripId);
+    if (!trip) throw new Error('Trip not found');
+    if ((trip.status ?? (trip.settled ? 'closed' : 'open')) === 'closed') {
+      throw new Error('Trip is closed');
+    }
+
     const id = await ctx.db.insert('contributions', {
       tripId: args.tripId,
       userId: args.userId,
       amount: round2(args.amount),
     });
 
-    const trip = await ctx.db.get(args.tripId);
     await ctx.db.insert('activity', {
       tripId: args.tripId,
       actor: actor._id,

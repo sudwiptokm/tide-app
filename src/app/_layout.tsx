@@ -58,10 +58,6 @@ export default function RootLayout() {
                   name="add"
                   options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
                 />
-                <Stack.Screen
-                  name="trip/[id]/record-payment"
-                  options={{ presentation: 'transparentModal', animation: 'fade' }}
-                />
               </Stack>
             </ThemeProvider>
           </SafeAreaProvider>

@@ -1,7 +1,7 @@
 import { query } from './_generated/server';
 import type { Doc, Id } from './_generated/dataModel';
 import { requireUser } from './users';
-import { round2 } from './lib/settle';
+import { round2 } from './lib/money';
 
 /**
  * A derived notification feed (no stored notifications table) — surfaces the

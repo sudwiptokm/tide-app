@@ -62,7 +62,7 @@ export function ExpenseRow({ id, title, category, amount, payerName, splitNote, 
           {title}
         </AppText>
         <AppText variant="meta" tone="muted">
-          {payerName ? `${payerName} paid · ` : ''}
+          {payerName ? `Logged by ${payerName} · ` : ''}
           {splitNote}
         </AppText>
       </View>

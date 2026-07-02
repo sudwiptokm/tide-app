@@ -90,7 +90,7 @@ export default function Home() {
             Your trips
           </AppText>
 
-          {trips!.map((t) => (
+          {[...trips!].reverse().map((t) => (
             <TripCard key={t._id} trip={t} onPress={() => router.push(`/trip/${t._id}`)} />
           ))}
 

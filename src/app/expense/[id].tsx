@@ -1,6 +1,11 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { useQuery } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
+import { Image } from 'expo-image';
+import { File, UploadType } from 'expo-file-system';
+import * as ImagePicker from 'expo-image-picker';
+import * as WebBrowser from 'expo-web-browser';
 import { Bed, Car, Ticket, UtensilsCrossed } from 'lucide-react-native';
 
 import { Avatar } from '@/components/ui/Avatar';
@@ -22,6 +27,39 @@ export default function ExpenseDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const expense = useQuery(api.expenses.get, { expenseId: id as Id<'expenses'> });
   const data = useQuery(api.trips.get, expense ? { tripId: expense.tripId } : 'skip');
+  const receiptUri = useQuery(
+    api.expenses.receiptUrl,
+    expense?.receiptId ? { receiptId: expense.receiptId } : 'skip',
+  );
+  const generateUploadUrl = useMutation(api.expenses.generateUploadUrl);
+  const setReceipt = useMutation(api.expenses.setReceipt);
+  const [uploading, setUploading] = useState(false);
+
+  const addReceipt = async () => {
+    if (uploading) return;
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('Permission needed', 'Allow photo access to attach a receipt.');
+      return;
+    }
+    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+    if (picked.canceled) return;
+    setUploading(true);
+    try {
+      const uploadUrl = await generateUploadUrl();
+      const res = await new File(picked.assets[0].uri).upload(uploadUrl, {
+        uploadType: UploadType.BINARY_CONTENT,
+        mimeType: 'image/jpeg',
+      });
+      if (res.status >= 400) throw new Error('Upload failed');
+      const { storageId } = JSON.parse(res.body);
+      await setReceipt({ expenseId: id as Id<'expenses'>, receiptId: storageId });
+    } catch (e) {
+      Alert.alert('Could not attach receipt', e instanceof Error ? e.message : 'Try again.');
+    } finally {
+      setUploading(false);
+    }
+  };
 
   if (!expense || !data) {
     return (
@@ -42,8 +80,9 @@ export default function ExpenseDetail() {
 
   // Subtitle: "Food · Tue 14 May · paid from kitty"
   const day = (expense as { day?: string }).day;
-  const paidFrom = payer ? `${payer.displayName} paid` : 'paid from kitty';
-  const subtitle = [expense.category, day ? dayLabel(day) : null, paidFrom]
+  const paidFrom = 'Paid from kitty';
+  const loggedBy = payer ? `Logged by ${payer.displayName}` : null;
+  const subtitle = [expense.category, day ? dayLabel(day) : null, paidFrom, loggedBy]
     .filter(Boolean)
     .join(' · ');
 
@@ -123,42 +162,52 @@ export default function ExpenseDetail() {
           })}
         </Card>
 
-        {/* Receipt + add-photo tiles */}
-        <View style={{ flexDirection: 'row', gap: 12, marginTop: 14 }}>
-          <View
-            style={{
-              flex: 1,
-              height: 104,
-              borderRadius: 16,
-              backgroundColor: colors.well,
-              borderWidth: 1,
-              borderColor: colors.hairline,
-              alignItems: 'center',
-              justifyContent: 'center',
-              overflow: 'hidden',
-            }}
-          >
-            <Stripes color={colors.hairline} />
-            <AppText variant="bodySm" tone="dim">
-              receipt.jpg
-            </AppText>
-          </View>
-          <View
-            style={{
-              flex: 1,
-              height: 104,
-              borderRadius: 16,
-              borderWidth: 1.5,
-              borderStyle: 'dashed',
-              borderColor: colors.hairline,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <AppText variant="bodySm" tone="muted">
-              + Add photo
-            </AppText>
-          </View>
+        {/* Receipt tile */}
+        <View style={{ marginTop: 14 }}>
+          {expense.receiptId ? (
+            <Pressable
+              onPress={() => receiptUri && WebBrowser.openBrowserAsync(receiptUri)}
+              style={({ pressed }) => ({
+                height: 160,
+                borderRadius: 16,
+                backgroundColor: colors.well,
+                borderWidth: 1,
+                borderColor: colors.hairline,
+                alignItems: 'center',
+                justifyContent: 'center',
+                overflow: 'hidden',
+                opacity: pressed ? 0.9 : 1,
+              })}
+            >
+              {receiptUri ? (
+                <Image source={{ uri: receiptUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+              ) : (
+                <ActivityIndicator color={colors.muted} />
+              )}
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={addReceipt}
+              disabled={uploading}
+              style={{
+                height: 104,
+                borderRadius: 16,
+                borderWidth: 1.5,
+                borderStyle: 'dashed',
+                borderColor: colors.hairline,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {uploading ? (
+                <ActivityIndicator color={colors.muted} />
+              ) : (
+                <AppText variant="bodySm" tone="muted">
+                  + Add receipt
+                </AppText>
+              )}
+            </Pressable>
+          )}
         </View>
 
         <View style={{ flex: 1 }} />
@@ -197,28 +246,6 @@ function Header() {
       <AppText variant="body" weight={600} style={{ color: colors.dusk }}>
         Edit
       </AppText>
-    </View>
-  );
-}
-
-function Stripes({ color }: { color: string }) {
-  // Diagonal stripe placeholder for the receipt thumbnail.
-  return (
-    <View style={[StyleSheet.absoluteFill, { opacity: 0.6 }]} pointerEvents="none">
-      {Array.from({ length: 10 }).map((_, i) => (
-        <View
-          key={i}
-          style={{
-            position: 'absolute',
-            top: -40,
-            left: i * 22 - 40,
-            width: 8,
-            height: 220,
-            backgroundColor: color,
-            transform: [{ rotate: '45deg' }],
-          }}
-        />
-      ))}
     </View>
   );
 }

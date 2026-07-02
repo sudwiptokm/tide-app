@@ -11,7 +11,7 @@ import { AppText } from '@/components/ui/Text';
 import { api, type Id } from '@/lib/api';
 import { money } from '@/lib/format';
 import { useColors } from '@/theme/ThemeProvider';
-import { fonts, radius } from '@/theme/tokens';
+import { fonts } from '@/theme/tokens';
 
 type TripData = NonNullable<ReturnType<typeof useQuery<typeof api.trips.get>>>;
 type Member = TripData['members'][number];
@@ -63,8 +63,8 @@ export default function Balances() {
       </View>
 
       <Button
-        title={`Settle up · ${transfers} transfer${transfers === 1 ? '' : 's'}`}
-        onPress={() => router.push(`/trip/${id}/settle`)}
+        title="Cash out"
+        onPress={() => router.push(`/trip/${id}/cash-out`)}
         disabled={transfers === 0}
         style={{ marginTop: 16 }}
       />
