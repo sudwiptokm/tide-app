@@ -9,13 +9,13 @@
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#F4EEE3",
     "ios": {
-      "bundleIdentifier": "com.tide.app",
+      "bundleIdentifier": "app.tide.skm",
       "associatedDomains": [
         "applinks:tide.app"
       ]
     },
     "android": {
-      "package": "com.tide.app",
+      "package": "app.tide.skm",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
