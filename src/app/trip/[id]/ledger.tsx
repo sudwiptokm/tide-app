@@ -43,7 +43,8 @@ export default function Ledger() {
 
   // Convex doc shape is structurally compatible with Expense[]; cast bridges the generated→app-type gap.
   const rows = buildLedger(members, expenses as unknown as Expense[]);
-  const maxMag = Math.max(...rows.map((r) => Math.abs(r.position)), 1);
+  rows.sort((a, b) => b.member.net - a.member.net);
+  const maxMag = Math.max(...rows.map((r) => Math.abs(r.member.net)), 1);
 
   const settled = trip.settled;
 
@@ -136,17 +137,18 @@ function LedgerRowItem({
   maxMag: number;
 }) {
   const colors = useColors();
-  const { member, contributed, share, position } = row;
-  const positive = position > EPS;
-  const negative = position < -EPS;
-  const pct = Math.min(Math.abs(position) / maxMag, 1);
+  const { member, contributed, share } = row;
+  const displayNet = member.net;
+  const positive = displayNet > EPS;
+  const negative = displayNet < -EPS;
+  const pct = Math.min(Math.abs(displayNet) / maxMag, 1);
   const amountColor = positive ? colors.sage : negative ? colors.terracotta : colors.dim;
   const fillColor = amountColor;
 
   const amountLabel = positive
-    ? `+${money(Math.abs(position), currency)}`
+    ? `+${money(Math.abs(displayNet), currency)}`
     : negative
-    ? `−${money(Math.abs(position), currency)}`
+    ? `−${money(Math.abs(displayNet), currency)}`
     : `${money(0, currency)} · even`;
 
   return (
