@@ -55,7 +55,19 @@ export default function RootLayout() {
                 <Stack.Screen name="(auth)" />
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen
-                  name="add"
+                  name="add/index"
+                  options={{
+                    presentation: 'containedTransparentModal',
+                    animation: 'fade',
+                    animationDuration: 200,
+                  }}
+                />
+                <Stack.Screen
+                  name="add/expense"
+                  options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+                />
+                <Stack.Screen
+                  name="add/contribution"
                   options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
                 />
               </Stack>

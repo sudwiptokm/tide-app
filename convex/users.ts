@@ -121,6 +121,45 @@ export const updateProfile = mutation({
   },
 });
 
+/**
+ * Delete the current user's account.
+ *
+ * We scrub all personal data (email, display name, avatar, pay handle) from the
+ * user row and from every denormalized membership row, then unbind the row from
+ * the Clerk identity so it can never be re-associated on a future sign-in. Rows
+ * are kept (not hard-deleted) so shared trip ledgers and rosters still resolve —
+ * the user's contributions appear as an anonymized "Former member". The caller
+ * deletes the Clerk identity itself after this succeeds.
+ */
+export const deleteAccount = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const user = await requireUser(ctx);
+
+    const memberships = await ctx.db
+      .query('memberships')
+      .withIndex('by_user', (q) => q.eq('userId', user._id))
+      .collect();
+    for (const m of memberships) {
+      await ctx.db.patch(m._id, {
+        displayName: 'Former member',
+        initials: '–',
+        imageUrl: undefined,
+        payHandle: undefined,
+      });
+    }
+
+    await ctx.db.patch(user._id, {
+      tokenIdentifier: `deleted:${user._id}`,
+      displayName: 'Former member',
+      email: undefined,
+      initials: '–',
+      imageUrl: undefined,
+      payHandle: undefined,
+    });
+  },
+});
+
 /** Mark the home usage-guide banner as dismissed for the current user. */
 export const dismissGuideBanner = mutation({
   args: {},

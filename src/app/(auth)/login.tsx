@@ -168,9 +168,9 @@ export default function Login() {
               <SsoButton label="Apple" icon={<Apple size={18} color={colors.ink} />} onPress={() => sso('oauth_apple')} />
               <SsoButton label="Google" icon={<GoogleG />} onPress={() => sso('oauth_google')} />
             </View>
-            <Pressable onPress={() => router.replace('/(tabs)')} style={{ alignItems: 'center', marginTop: 8 }}>
+            <Pressable onPress={() => router.push('/(auth)/signup')} style={{ alignItems: 'center', marginTop: 8 }}>
               <AppText variant="bodySm" tone="muted">
-                Continue as <AppText variant="bodySm" tone="dusk" weight={600}>guest</AppText>
+                New here? <AppText variant="bodySm" tone="dusk" weight={600}>Create account</AppText>
               </AppText>
             </Pressable>
           </>

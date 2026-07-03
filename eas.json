@@ -15,6 +15,18 @@
         "EXPO_PUBLIC_CONVEX_SITE_URL": "https://elegant-turtle-125.eu-west-1.convex.site",
         "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_aW52aXRpbmctcm9iaW4tMzguY2xlcmsuYWNjb3VudHMuZGV2JA"
       }
+    },
+    "production": {
+      "distribution": "store",
+      "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_CONVEX_URL": "https://elegant-turtle-125.eu-west-1.convex.cloud",
+        "EXPO_PUBLIC_CONVEX_SITE_URL": "https://elegant-turtle-125.eu-west-1.convex.site",
+        "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_aW52aXRpbmctcm9iaW4tMzguY2xlcmsuYWNjb3VudHMuZGV2JA"
+      }
     }
   },
   "submit": {

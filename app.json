@@ -12,7 +12,10 @@
       "bundleIdentifier": "app.tide.skm",
       "associatedDomains": [
         "applinks:tide.app"
-      ]
+      ],
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Tide uses your photo library so you can attach a receipt to an expense."
+      }
     },
     "android": {
       "package": "app.tide.skm",
@@ -66,6 +69,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "bdd09943-a85c-4b58-844f-69c55ad8e6b6"
+      }
     }
   }
 }

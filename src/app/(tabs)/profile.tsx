@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Pressable, Switch, View } from 'react-native';
+import { Alert, Pressable, Switch, View } from 'react-native';
 import { router } from 'expo-router';
-import { useAuth } from '@clerk/clerk-expo';
-import { useQuery } from 'convex/react';
+import { useAuth, useUser } from '@clerk/clerk-expo';
+import { useMutation, useQuery } from 'convex/react';
 
 import { Avatar } from '@/components/ui/Avatar';
 import { Card } from '@/components/ui/Card';
@@ -26,9 +26,41 @@ export default function Profile() {
   const colors = useColors();
   const { mode, setMode, reduceMotion, setReduceMotion, currency, setCurrency } = useTheme();
   const { signOut } = useAuth();
+  const { user } = useUser();
+  const deleteAccount = useMutation(api.users.deleteAccount);
   const [ambient, setAmbient] = useState(false);
   const [haptics, setHaptics] = useState(true);
+  const [deleting, setDeleting] = useState(false);
   const me = useQuery(api.users.current, {});
+
+  const onDeleteAccount = () => {
+    Alert.alert(
+      'Delete account',
+      'This permanently deletes your account and personal data. Expenses you added stay in shared trips but are no longer linked to you. This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setDeleting(true);
+              await deleteAccount({});
+              await user?.delete();
+              await signOut();
+              router.replace('/(auth)/login');
+            } catch {
+              setDeleting(false);
+              Alert.alert(
+                'Could not delete account',
+                'Something went wrong. Please try again, or email privacy@tide.app.',
+              );
+            }
+          },
+        },
+      ],
+    );
+  };
 
   return (
     <Screen bottomInset={96}>
@@ -121,7 +153,16 @@ export default function Profile() {
           chevron
           onPress={() => router.push('/settings/guide')}
         />
-        <Row title="Help & about" chevron onPress={() => {}} />
+        <Row
+          title="Privacy Policy"
+          chevron
+          onPress={() => router.push('/legal/privacy')}
+        />
+        <Row
+          title="Terms of Service"
+          chevron
+          onPress={() => router.push('/legal/terms')}
+        />
       </Card>
 
       <Pressable
@@ -134,6 +175,17 @@ export default function Profile() {
       >
         <AppText variant="body" weight={600} style={{ color: colors.terracotta }}>
           Sign out
+        </AppText>
+      </Pressable>
+
+      <Pressable
+        onPress={onDeleteAccount}
+        disabled={deleting}
+        hitSlop={8}
+        style={{ alignItems: 'center', paddingBottom: 20, opacity: deleting ? 0.5 : 1 }}
+      >
+        <AppText variant="bodySm" tone="muted">
+          {deleting ? 'Deleting…' : 'Delete account'}
         </AppText>
       </Pressable>
     </Screen>

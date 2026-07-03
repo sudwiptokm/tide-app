@@ -3,7 +3,7 @@ import { Animated, Easing, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useMutation, useQuery } from 'convex/react';
 import Svg, { Circle } from 'react-native-svg';
-import { LogIn, Plus } from 'lucide-react-native';
+import { ChevronRight, LogIn, Plus } from 'lucide-react-native';
 
 import { api } from '@/lib/api';
 import { Avatar } from '@/components/ui/Avatar';
@@ -90,9 +90,34 @@ export default function Home() {
             Your trips
           </AppText>
 
-          {[...trips!].reverse().map((t) => (
-            <TripCard key={t._id} trip={t} onPress={() => router.push(`/trip/${t._id}`)} />
-          ))}
+          {[...trips!]
+            .reverse()
+            .slice(0, 3)
+            .map((t) => (
+              <TripCard key={t._id} trip={t} onPress={() => router.push(`/trip/${t._id}`)} />
+            ))}
+
+          {/* Show all trips ghost button → full list w/ search */}
+          {trips!.length > 3 ? (
+            <Pressable
+              onPress={() => router.push('/trips')}
+              hitSlop={8}
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                paddingVertical: 14,
+                marginBottom: 4,
+                opacity: pressed ? 0.6 : 1,
+              })}
+            >
+              <AppText variant="body" weight={600} tone="dusk">
+                Show all ({trips!.length})
+              </AppText>
+              <ChevronRight size={18} color={colors.dusk} />
+            </Pressable>
+          ) : null}
 
           {/* New trip dashed row */}
           <Card
