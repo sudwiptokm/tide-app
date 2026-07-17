@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useQuery } from 'convex/react';
@@ -9,9 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Screen } from '@/components/ui/Screen';
 import { AppText } from '@/components/ui/Text';
-import { FeedbackSheet } from '@/components/FeedbackSheet';
 import { api, type Id } from '@/lib/api';
-import { shouldShowFeedbackPrompt } from '@/lib/feedback';
 import { money } from '@/lib/format';
 import { useColors } from '@/theme/ThemeProvider';
 import { radius } from '@/theme/tokens';
@@ -29,23 +26,6 @@ export default function Recap() {
   const tripId = id as Id<'trips'>;
   const data = useQuery(api.trips.get, { tripId });
   const expenses = useQuery(api.expenses.list, { tripId });
-  const user = useQuery(api.users.current);
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
-
-  // Latch open once, then keep it open across the sheet's own flow. submit()
-  // reactively flips feedbackPromptSeen, which would otherwise re-hide the
-  // sheet mid-flow (before the "thanks" stage) if visibility were derived live.
-  useEffect(() => {
-    if (data === undefined || user === undefined) return;
-    const show = shouldShowFeedbackPrompt({
-      tripStatus: data.trip.status,
-      settled: data.trip.settled,
-      feedbackPromptSeen: user?.feedbackPromptSeen,
-      loaded: true,
-    });
-    if (show) setFeedbackOpen(true);
-  }, [data, user]);
-
   if (data === undefined || expenses === undefined) {
     return (
       <Screen>
@@ -181,12 +161,6 @@ export default function Recap() {
       <View style={{ flex: 1, minHeight: 16 }} />
 
       <Button title="Share recap · PDF / CSV" onPress={() => {}} />
-
-      <FeedbackSheet
-        visible={feedbackOpen}
-        tripId={tripId}
-        onClose={() => setFeedbackOpen(false)}
-      />
     </Screen>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery } from 'convex/react';
@@ -8,7 +8,9 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Screen } from '@/components/ui/Screen';
 import { AppText } from '@/components/ui/Text';
+import { FeedbackSheet } from '@/components/FeedbackSheet';
 import { api, type Id } from '@/lib/api';
+import { shouldShowFeedbackPrompt } from '@/lib/feedback';
 import { money } from '@/lib/format';
 
 export default function Dues() {
@@ -19,6 +21,22 @@ export default function Dues() {
   const payIn = useMutation(api.payouts.payIn);
   const claim = useMutation(api.payouts.claim);
   const [busy, setBusy] = useState(false);
+
+  // One-time feedback prompt: close-out lands everyone here, so this is the
+  // real post-settle-up moment. Latch open once, then keep it open across the
+  // sheet's own flow (submit reactively flips feedbackPromptSeen).
+  const user = useQuery(api.users.current);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  useEffect(() => {
+    if (data === undefined || user === undefined) return;
+    const show = shouldShowFeedbackPrompt({
+      tripStatus: data.trip.status,
+      settled: data.trip.settled,
+      feedbackPromptSeen: user?.feedbackPromptSeen,
+      loaded: true,
+    });
+    if (show) setFeedbackOpen(true);
+  }, [data, user]);
 
   if (!mine || !data) {
     return (
@@ -86,6 +104,12 @@ export default function Dues() {
           ) : null}
         </View>
       )}
+
+      <FeedbackSheet
+        visible={feedbackOpen}
+        tripId={tripId}
+        onClose={() => setFeedbackOpen(false)}
+      />
     </Screen>
   );
 }
