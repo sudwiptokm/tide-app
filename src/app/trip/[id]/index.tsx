@@ -18,7 +18,7 @@ import { MoneyChip } from '@/components/ui/MoneyChip';
 import { Screen } from '@/components/ui/Screen';
 import { AppText } from '@/components/ui/Text';
 import { labelFor } from '@/lib/derive';
-import { nextTripStep } from '@/lib/tripSteps';
+import { isKittyLow, nextTripStep } from '@/lib/tripSteps';
 import { money } from '@/lib/format';
 import { useColors } from '@/theme/ThemeProvider';
 import { radius } from '@/theme/tokens';
@@ -51,7 +51,7 @@ export default function Dashboard() {
     members.find((m) => m.userId === currentUserId)?.role === 'treasurer';
   const currency = trip.currency;
   const myLabel = labelFor(myNet);
-  const low = collected > 0 && remaining / collected < 0.2;
+  const low = isKittyLow(collected, remaining);
   const nextStep =
     expenses === undefined
       ? null

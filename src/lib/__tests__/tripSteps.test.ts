@@ -24,6 +24,10 @@ describe('nextTripStep', () => {
     expect(nextTripStep({ ...healthy, collected: 100, expenseCount: 4, remaining: 15 })).toBe('settle');
   });
 
+  it('returns settle when the kitty is overspent (negative remaining)', () => {
+    expect(nextTripStep({ ...healthy, collected: 100, expenseCount: 4, remaining: -10 })).toBe('settle');
+  });
+
   it('returns null when funded, has expenses, and kitty is healthy (>= 20%)', () => {
     expect(nextTripStep({ ...healthy, collected: 100, expenseCount: 4, remaining: 20 })).toBeNull();
   });
