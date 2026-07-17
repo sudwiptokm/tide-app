@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { File, UploadType } from 'expo-file-system';
@@ -15,6 +15,7 @@ import { Card } from '@/components/ui/Card';
 import { Screen } from '@/components/ui/Screen';
 import { AppText } from '@/components/ui/Text';
 import { api, type Id } from '@/lib/api';
+import { canEditExpense } from '@/lib/expensePerms';
 import type { Category } from '@/data/types';
 import { money } from '@/lib/format';
 import { useColors } from '@/theme/ThemeProvider';
@@ -33,6 +34,7 @@ export default function ExpenseDetail() {
   );
   const generateUploadUrl = useMutation(api.expenses.generateUploadUrl);
   const setReceipt = useMutation(api.expenses.setReceipt);
+  const removeExpense = useMutation(api.expenses.remove);
   const [uploading, setUploading] = useState(false);
 
   const addReceipt = async () => {
@@ -88,6 +90,32 @@ export default function ExpenseDetail() {
 
   // Split card header: "SPLIT · CUSTOM"
   const splitKind = (expense.splitType ?? 'equal').toUpperCase();
+
+  const treasurerUserId = data?.members.find((m) => m.role === 'treasurer')?.userId;
+  const canEdit =
+    !!expense &&
+    !!data &&
+    data.status !== 'closed' &&
+    canEditExpense(data.currentUserId, expense.paidBy, treasurerUserId);
+
+  const confirmDelete = () => {
+    if (!expense) return;
+    Alert.alert('Delete expense?', 'This removes it from the trip and can’t be undone.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await removeExpense({ expenseId: id as Id<'expenses'> });
+            router.back();
+          } catch (e) {
+            Alert.alert('Could not delete', e instanceof Error ? e.message : 'Try again.');
+          }
+        },
+      },
+    ]);
+  };
 
   return (
     <Screen scroll={false}>
@@ -212,27 +240,35 @@ export default function ExpenseDetail() {
 
         <View style={{ flex: 1 }} />
 
-        <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
-          <Pressable
-            style={({ pressed }) => ({
-              flex: 1,
-              minHeight: 52,
-              borderRadius: radius.pill,
-              borderWidth: 1.5,
-              borderColor: colors.terracotta,
-              alignItems: 'center',
-              justifyContent: 'center',
-              opacity: pressed ? 0.8 : 1,
-            })}
-          >
-            <AppText
-              style={{ fontFamily: fonts.uiSemibold, fontSize: typeScale.body, color: colors.terracotta }}
+        {canEdit ? (
+          <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
+            <Pressable
+              onPress={confirmDelete}
+              style={({ pressed }) => ({
+                flex: 1,
+                minHeight: 52,
+                borderRadius: radius.pill,
+                borderWidth: 1.5,
+                borderColor: colors.terracotta,
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: pressed ? 0.8 : 1,
+              })}
             >
-              Delete
-            </AppText>
-          </Pressable>
-          <Button title="Edit expense" fullWidth={false} style={{ flex: 2 }} />
-        </View>
+              <AppText
+                style={{ fontFamily: fonts.uiSemibold, fontSize: typeScale.body, color: colors.terracotta }}
+              >
+                Delete
+              </AppText>
+            </Pressable>
+            <Button
+              title="Edit expense"
+              fullWidth={false}
+              style={{ flex: 2 }}
+              onPress={() => router.push(`/add/expense?expenseId=${id}&tripId=${expense.tripId}`)}
+            />
+          </View>
+        ) : null}
       </View>
     </Screen>
   );
