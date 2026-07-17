@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import Animated, { LinearTransition } from 'react-native-reanimated';
 import { useQuery } from 'convex/react';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -9,6 +10,7 @@ import { ArrowUp, MoreHorizontal, Plus, Scale, Share as ShareIcon, Users } from 
 import { api, type Id } from '@/lib/api';
 import type { Currency } from '@/data/types';
 import { ExpenseRow } from '@/components/ExpenseRow';
+import { TripNextStepCard } from '@/components/TripNextStepCard';
 import { BackButton } from '@/components/ui/BackButton';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -17,6 +19,7 @@ import { MoneyChip } from '@/components/ui/MoneyChip';
 import { Screen } from '@/components/ui/Screen';
 import { AppText } from '@/components/ui/Text';
 import { labelFor } from '@/lib/derive';
+import { isKittyLow, nextTripStep, type TripStep } from '@/lib/tripSteps';
 import { money } from '@/lib/format';
 import { useColors } from '@/theme/ThemeProvider';
 import { radius } from '@/theme/tokens';
@@ -30,6 +33,9 @@ export default function Dashboard() {
   // "Ask the group first" dismisses the top-up prompt back to the normal
   // dashboard for this session, even while the kitty is still low.
   const [askedGroup, setAskedGroup] = useState(false);
+  // Next-step hints the user dismissed (or acted on) this session — invite in
+  // particular never clears on its own until a friend actually joins.
+  const [dismissedSteps, setDismissedSteps] = useState<TripStep[]>([]);
 
   if (!data) {
     return (
@@ -49,7 +55,18 @@ export default function Dashboard() {
     members.find((m) => m.userId === currentUserId)?.role === 'treasurer';
   const currency = trip.currency;
   const myLabel = labelFor(myNet);
-  const low = collected > 0 && remaining / collected < 0.2;
+  const low = isKittyLow(collected, remaining);
+  const rawStep =
+    expenses === undefined
+      ? null
+      : nextTripStep({
+          status,
+          memberCount: members.length,
+          collected,
+          expenseCount: expenses.length,
+          remaining,
+        });
+  const nextStep = rawStep && dismissedSteps.includes(rawStep) ? null : rawStep;
   const nameOf = (uid: string) => members.find((m) => m.userId === uid)?.displayName;
 
   return (
@@ -104,7 +121,15 @@ export default function Dashboard() {
         </Pressable>
       ) : null}
 
-      <View style={{ alignItems: 'center', marginBottom: 6 }}>
+      {nextStep ? (
+        <TripNextStepCard
+          step={nextStep}
+          tripId={tripId}
+          onDismiss={() => setDismissedSteps((prev) => [...prev, nextStep])}
+        />
+      ) : null}
+
+      <Animated.View style={{ alignItems: 'center', marginBottom: 6 }} layout={LinearTransition.duration(220)}>
         {isTreasurer ? (
           <Pressable onPress={() => router.push(`/trip/${id}/edit-kitty`)} hitSlop={8}>
             <KittyRing spent={spent} total={collected} currency={currency} />
@@ -112,7 +137,7 @@ export default function Dashboard() {
         ) : (
           <KittyRing spent={spent} total={collected} currency={currency} />
         )}
-      </View>
+      </Animated.View>
 
       {!low ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginBottom: 18 }}>
