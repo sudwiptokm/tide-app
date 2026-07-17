@@ -29,6 +29,7 @@ export default defineSchema({
     payHandle: v.optional(v.string()),
     guideBannerDismissed: v.optional(v.boolean()),
     feedbackPromptSeen: v.optional(v.boolean()),
+    pushToken: v.optional(v.string()),
   }).index('by_token', ['tokenIdentifier']),
 
   trips: defineTable({
