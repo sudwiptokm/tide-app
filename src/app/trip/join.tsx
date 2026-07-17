@@ -15,6 +15,7 @@ import { AppText } from '@/components/ui/Text';
 import { api } from '@/lib/api';
 import { extractInviteCode } from '@/lib/deeplink';
 import { money } from '@/lib/format';
+import { useRegisterForPush } from '@/lib/push';
 import { useColors } from '@/theme/ThemeProvider';
 import { radius } from '@/theme/tokens';
 
@@ -36,6 +37,7 @@ export default function JoinTrip() {
 
   const preview = useQuery(api.trips.preview, code.length >= 4 ? { inviteCode: code } : 'skip');
   const joinTrip = useMutation(api.trips.join);
+  const registerForPush = useRegisterForPush();
 
   const notFound = code.length >= 4 && preview === null;
 
@@ -44,6 +46,7 @@ export default function JoinTrip() {
     setBusy(true);
     try {
       const tripId = await joinTrip({ inviteCode: code });
+      void registerForPush();
       router.replace(`/trip/${tripId}`);
     } finally {
       setBusy(false);

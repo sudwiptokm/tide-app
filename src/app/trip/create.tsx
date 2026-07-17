@@ -12,6 +12,7 @@ import { Segmented } from '@/components/ui/Segmented';
 import { AppText } from '@/components/ui/Text';
 import { api } from '@/lib/api';
 import { money } from '@/lib/format';
+import { useRegisterForPush } from '@/lib/push';
 import { round2 } from '@/lib/settle';
 import type { Currency } from '@/data/types';
 import { useColors } from '@/theme/ThemeProvider';
@@ -23,6 +24,7 @@ const TOTAL_SEGMENTS = STEPS.length;
 export default function CreateTrip() {
   const colors = useColors();
   const createTrip = useMutation(api.trips.create);
+  const registerForPush = useRegisterForPush();
 
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
@@ -48,6 +50,7 @@ export default function CreateTrip() {
         kittyTarget,
         perPersonTarget: kittyTarget, // 1 member at creation; recomputed on join
       });
+      void registerForPush();
       router.replace(`/trip/${id}`);
     } catch {
       setError('Could not create the trip. Try again.');
