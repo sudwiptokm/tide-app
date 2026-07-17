@@ -36,9 +36,11 @@ export function FeedbackSheet({ visible, tripId, onClose }: Props) {
     setError(null);
   };
 
-  // Dismiss without answering — still flag so we never re-ask.
+  // Dismiss without a completed submit — still flag so the once-ever prompt
+  // never re-fires. 'done' already flagged inside submit(); the happy path
+  // flags there too, so only guard against re-flagging on 'done'.
   const dismiss = () => {
-    if (stage === 'choose') markSeen().catch(() => {});
+    if (stage !== 'done') markSeen().catch(() => {});
     reset();
     onClose();
   };

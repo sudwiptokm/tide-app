@@ -32,6 +32,9 @@ export default function Recap() {
   const user = useQuery(api.users.current);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
 
+  // Latch open once, then keep it open across the sheet's own flow. submit()
+  // reactively flips feedbackPromptSeen, which would otherwise re-hide the
+  // sheet mid-flow (before the "thanks" stage) if visibility were derived live.
   useEffect(() => {
     if (data === undefined || user === undefined) return;
     const show = shouldShowFeedbackPrompt({
@@ -40,7 +43,6 @@ export default function Recap() {
       feedbackPromptSeen: user?.feedbackPromptSeen,
       loaded: true,
     });
-    // Latch open once; ignore later reactive flag flips within this mount.
     if (show) setFeedbackOpen(true);
   }, [data, user]);
 
