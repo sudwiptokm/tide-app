@@ -1,18 +1,29 @@
-import { View } from 'react-native';
+import { Switch, View } from 'react-native';
 import { ArrowUp, Waves } from 'lucide-react-native';
-import { useQuery } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
 
 import { Avatar } from '@/components/ui/Avatar';
 import { BackButton } from '@/components/ui/BackButton';
+import { Card } from '@/components/ui/Card';
 import { Screen } from '@/components/ui/Screen';
 import { AppText } from '@/components/ui/Text';
 import { api } from '@/lib/api';
+import { useRegisterForPush } from '@/lib/push';
 import { useColors } from '@/theme/ThemeProvider';
 import { radius } from '@/theme/tokens';
 
 export default function Notifications() {
   const colors = useColors();
   const feed = useQuery(api.notifications.feed, {});
+  const me = useQuery(api.users.current);
+  const clearPushToken = useMutation(api.users.clearPushToken);
+  const registerForPush = useRegisterForPush();
+  const pushOn = me?.pushToken != null;
+
+  const togglePush = async (value: boolean) => {
+    if (value) await registerForPush();
+    else await clearPushToken();
+  };
 
   return (
     <Screen>
@@ -20,6 +31,15 @@ export default function Notifications() {
       <AppText variant="title" style={{ marginTop: 8, marginBottom: 16 }}>
         Notifications
       </AppText>
+
+      <Card padded={false} style={{ marginBottom: 18 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 15 }}>
+          <AppText variant="body" weight={500}>
+            Push notifications
+          </AppText>
+          <Switch value={pushOn} onValueChange={togglePush} />
+        </View>
+      </Card>
 
       {feed === undefined ? (
         <AppText variant="body" tone="muted">

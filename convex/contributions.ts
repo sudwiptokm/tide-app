@@ -1,4 +1,5 @@
 import { v } from 'convex/values';
+import { internal } from './_generated/api';
 import { mutation, query } from './_generated/server';
 import { requireUser } from './users';
 import { round2 } from './lib/money';
@@ -38,6 +39,12 @@ export const add = mutation({
       actor: actor._id,
       kind: 'contrib',
       text: `contributed ${trip?.currency ?? ''}${round2(args.amount).toFixed(2)}`,
+    });
+    await ctx.scheduler.runAfter(0, internal.push.notifyTrip, {
+      tripId: args.tripId,
+      actorId: actor._id,
+      title: trip.name,
+      body: `${actor.displayName} topped up the kitty · ${trip.currency}${round2(args.amount).toFixed(2)}`,
     });
     return id;
   },

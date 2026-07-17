@@ -178,6 +178,24 @@ export const markFeedbackSeen = mutation({
   },
 });
 
+/** Store the caller's Expo push token (single device — overwrites). */
+export const setPushToken = mutation({
+  args: { token: v.string() },
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx);
+    await ctx.db.patch(user._id, { pushToken: args.token });
+  },
+});
+
+/** Turn push off for the caller by clearing the stored token. */
+export const clearPushToken = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const user = await requireUser(ctx);
+    await ctx.db.patch(user._id, { pushToken: undefined });
+  },
+});
+
 function hash(s: string): number {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h << 5) - h + s.charCodeAt(i);
