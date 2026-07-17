@@ -265,7 +265,7 @@ function DonutBlob({ reduceMotion, colors }: { reduceMotion: boolean; colors: Sc
           justifyContent: 'center',
         }}
       >
-        <ReceiptMark dusk={colors.dusk} size={LOG_HOLE * 0.56} />
+        <ReceiptMark tint={colors.card} size={LOG_HOLE * 0.56} />
       </View>
     </Animated.View>
   );
@@ -273,19 +273,19 @@ function DonutBlob({ reduceMotion, colors }: { reduceMotion: boolean; colors: Sc
 
 // A little torn-bottom receipt with printed lines — the "log a cost" mark that
 // sits in the centre of the Log scene's donut.
-function ReceiptMark({ dusk, size }: { dusk: string; size: number }) {
+function ReceiptMark({ tint, size }: { tint: string; size: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 40 40" fill="none">
       <Path
         d="M13 7 H27 A2 2 0 0 1 29 9 V31 l-4.5 -2.5 l-4.5 2.5 l-4.5 -2.5 l-4.5 2.5 V9 A2 2 0 0 1 13 7 Z"
         fill="none"
-        stroke={dusk}
+        stroke={tint}
         strokeWidth={2}
         strokeLinejoin="round"
       />
-      <Line x1="15.5" y1="14" x2="24.5" y2="14" stroke={dusk} strokeWidth={2} strokeLinecap="round" />
-      <Line x1="15.5" y1="19" x2="24.5" y2="19" stroke="#B0623C" strokeWidth={2} strokeLinecap="round" />
-      <Line x1="15.5" y1="24" x2="21" y2="24" stroke={dusk} strokeWidth={2} strokeLinecap="round" opacity={0.45} />
+      <Line x1="15.5" y1="14" x2="24.5" y2="14" stroke={tint} strokeWidth={2} strokeLinecap="round" />
+      <Line x1="15.5" y1="19" x2="24.5" y2="19" stroke={tint} strokeWidth={2} strokeLinecap="round" opacity={0.8} />
+      <Line x1="15.5" y1="24" x2="21" y2="24" stroke={tint} strokeWidth={2} strokeLinecap="round" opacity={0.55} />
     </Svg>
   );
 }
