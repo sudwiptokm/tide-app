@@ -11,6 +11,7 @@
 import type * as activity from "../activity.js";
 import type * as contributions from "../contributions.js";
 import type * as expenses from "../expenses.js";
+import type * as feedback from "../feedback.js";
 import type * as history from "../history.js";
 import type * as lib_closeout from "../lib/closeout.js";
 import type * as lib_ledger from "../lib/ledger.js";
@@ -31,6 +32,7 @@ declare const fullApi: ApiFromModules<{
   activity: typeof activity;
   contributions: typeof contributions;
   expenses: typeof expenses;
+  feedback: typeof feedback;
   history: typeof history;
   "lib/closeout": typeof lib_closeout;
   "lib/ledger": typeof lib_ledger;
