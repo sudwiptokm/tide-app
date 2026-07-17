@@ -149,6 +149,11 @@ export default function Profile() {
           onPress={() => router.push('/settings/notifications')}
         />
         <Row
+          title="Help & FAQ"
+          chevron
+          onPress={() => router.push('/settings/faq')}
+        />
+        <Row
           title="How to use Tide"
           chevron
           onPress={() => router.push('/settings/guide')}
