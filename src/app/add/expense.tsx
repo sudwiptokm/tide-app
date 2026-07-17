@@ -39,10 +39,19 @@ const SPLIT_MODES: { label: string; value: SplitMode }[] = [
 
 export default function AddExpense() {
   const colors = useColors();
-  const { tripId: tripIdParam } = useLocalSearchParams<{ tripId: string }>();
+  const { tripId: tripIdParam, expenseId: expenseIdParam } = useLocalSearchParams<{
+    tripId: string;
+    expenseId?: string;
+  }>();
   const tripId = tripIdParam as Id<'trips'>;
+  const editing = !!expenseIdParam;
   const data = useQuery(api.trips.get, tripId ? { tripId } : 'skip');
+  const existing = useQuery(
+    api.expenses.get,
+    expenseIdParam ? { expenseId: expenseIdParam as Id<'expenses'> } : 'skip',
+  );
   const addExpense = useMutation(api.expenses.add);
+  const updateExpense = useMutation(api.expenses.update);
   const generateUploadUrl = useMutation(api.expenses.generateUploadUrl);
 
   const [title, setTitle] = useState('');
@@ -68,12 +77,30 @@ export default function AddExpense() {
     if (!result.canceled) setReceiptUri(result.assets[0].uri);
   };
 
-  // Seed paidBy / included once trip data has loaded.
+  // Seed paidBy / included once trip data has loaded (add mode only).
   useEffect(() => {
-    if (!data) return;
+    if (!data || editing) return;
     setPaidBy((prev) => prev ?? data.members[0]?.userId);
     setIncluded((prev) => (prev.length ? prev : data.members.map((m) => m.userId)));
-  }, [data]);
+  }, [data, editing]);
+
+  // Edit mode: seed the whole form from the existing expense, once.
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (!existing || seeded.current) return;
+    seeded.current = true;
+    setTitle(existing.title);
+    setAmountStr(String(existing.amount));
+    setCategory(existing.category);
+    setPaidBy(existing.paidBy);
+    setIncluded(existing.shares.map((s) => s.userId));
+    setMode(existing.splitType === 'equal' ? 'equal' : 'custom');
+    if (existing.splitType !== 'equal') {
+      const next: Record<string, string> = {};
+      for (const s of existing.shares) next[s.userId] = String(s.amount);
+      setCustom(next);
+    }
+  }, [existing]);
 
   const isEqual = mode === 'equal';
   const amount = round2(parseFloat(amountStr) || 0);
@@ -122,7 +149,7 @@ export default function AddExpense() {
   if (data === undefined) {
     return (
       <Screen scroll={false} edges={false} padded={false} contentStyle={{ paddingHorizontal: 20, paddingTop: 20 }}>
-        <TopBar onCancel={() => router.back()} valid={false} onSave={() => {}} />
+        <TopBar onCancel={() => router.back()} valid={false} onSave={() => {}} editing={editing} />
         <AppText tone="muted" center style={{ marginTop: 40 }}>
           Loading…
         </AppText>
@@ -151,17 +178,20 @@ export default function AddExpense() {
         if (res.status >= 400) throw new Error('Receipt upload failed');
         ({ storageId: receiptId } = JSON.parse(res.body));
       }
-      await addExpense({
-        tripId,
+      const payload = {
         title: title.trim() || `${category} expense`,
         amount,
         category,
         paidBy,
-        splitType: isEqual ? 'equal' : 'custom',
+        splitType: (isEqual ? 'equal' : 'custom') as 'equal' | 'custom',
         shares,
         splitNote: isEqual ? `Split equally · ${included.length}` : 'Custom split',
-        receiptId,
-      });
+      };
+      if (editing) {
+        await updateExpense({ expenseId: expenseIdParam as Id<'expenses'>, ...payload });
+      } else {
+        await addExpense({ tripId, ...payload, receiptId });
+      }
       router.back();
     } catch (e) {
       Alert.alert('Could not save', e instanceof Error ? e.message : 'Try again.');
@@ -177,7 +207,7 @@ export default function AddExpense() {
   return (
     <Screen scroll={false} padded={false} edges={false}>
       <Pressable onPress={() => Keyboard.dismiss()} style={{ flex: 1, paddingHorizontal: 20, paddingTop: 20 }}>
-        <TopBar onCancel={() => router.back()} valid={valid} onSave={submit} />
+        <TopBar onCancel={() => router.back()} valid={valid} onSave={submit} editing={editing} />
 
         {/* expense title (small, muted, editable) */}
         <TextInput
@@ -414,7 +444,17 @@ export default function AddExpense() {
   );
 }
 
-function TopBar({ onCancel, onSave, valid }: { onCancel: () => void; onSave: () => void; valid: boolean }) {
+function TopBar({
+  onCancel,
+  onSave,
+  valid,
+  editing,
+}: {
+  onCancel: () => void;
+  onSave: () => void;
+  valid: boolean;
+  editing?: boolean;
+}) {
   const colors = useColors();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 0 }}>
@@ -424,7 +464,7 @@ function TopBar({ onCancel, onSave, valid }: { onCancel: () => void; onSave: () 
         </AppText>
       </Pressable>
       <AppText variant="body" weight={700}>
-        New expense
+        {editing ? 'Edit expense' : 'New expense'}
       </AppText>
       <Pressable onPress={onSave} hitSlop={12} disabled={!valid}>
         <AppText variant="body" weight={600} style={{ color: valid ? colors.sage : colors.dim }}>
