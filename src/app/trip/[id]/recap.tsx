@@ -26,7 +26,6 @@ export default function Recap() {
   const tripId = id as Id<'trips'>;
   const data = useQuery(api.trips.get, { tripId });
   const expenses = useQuery(api.expenses.list, { tripId });
-
   if (data === undefined || expenses === undefined) {
     return (
       <Screen>

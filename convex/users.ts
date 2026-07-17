@@ -169,6 +169,15 @@ export const dismissGuideBanner = mutation({
   },
 });
 
+/** Mark the feedback prompt as seen without submitting (dismiss path). */
+export const markFeedbackSeen = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const user = await requireUser(ctx);
+    await ctx.db.patch(user._id, { feedbackPromptSeen: true });
+  },
+});
+
 function hash(s: string): number {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h << 5) - h + s.charCodeAt(i);
