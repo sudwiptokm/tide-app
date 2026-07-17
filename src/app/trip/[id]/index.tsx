@@ -18,7 +18,7 @@ import { MoneyChip } from '@/components/ui/MoneyChip';
 import { Screen } from '@/components/ui/Screen';
 import { AppText } from '@/components/ui/Text';
 import { labelFor } from '@/lib/derive';
-import { isKittyLow, nextTripStep } from '@/lib/tripSteps';
+import { isKittyLow, nextTripStep, type TripStep } from '@/lib/tripSteps';
 import { money } from '@/lib/format';
 import { useColors } from '@/theme/ThemeProvider';
 import { radius } from '@/theme/tokens';
@@ -32,6 +32,9 @@ export default function Dashboard() {
   // "Ask the group first" dismisses the top-up prompt back to the normal
   // dashboard for this session, even while the kitty is still low.
   const [askedGroup, setAskedGroup] = useState(false);
+  // Next-step hints the user dismissed (or acted on) this session — invite in
+  // particular never clears on its own until a friend actually joins.
+  const [dismissedSteps, setDismissedSteps] = useState<TripStep[]>([]);
 
   if (!data) {
     return (
@@ -52,7 +55,7 @@ export default function Dashboard() {
   const currency = trip.currency;
   const myLabel = labelFor(myNet);
   const low = isKittyLow(collected, remaining);
-  const nextStep =
+  const rawStep =
     expenses === undefined
       ? null
       : nextTripStep({
@@ -62,6 +65,7 @@ export default function Dashboard() {
           expenseCount: expenses.length,
           remaining,
         });
+  const nextStep = rawStep && dismissedSteps.includes(rawStep) ? null : rawStep;
   const nameOf = (uid: string) => members.find((m) => m.userId === uid)?.displayName;
 
   return (
@@ -116,7 +120,13 @@ export default function Dashboard() {
         </Pressable>
       ) : null}
 
-      {nextStep ? <TripNextStepCard step={nextStep} tripId={tripId} /> : null}
+      {nextStep ? (
+        <TripNextStepCard
+          step={nextStep}
+          tripId={tripId}
+          onDismiss={() => setDismissedSteps((prev) => [...prev, nextStep])}
+        />
+      ) : null}
 
       <View style={{ alignItems: 'center', marginBottom: 6 }}>
         {isTreasurer ? (

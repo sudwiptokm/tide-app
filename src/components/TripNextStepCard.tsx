@@ -1,10 +1,12 @@
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
+import { X } from 'lucide-react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { BlobShape } from '@/components/ui/GuideScene';
 import { AppText } from '@/components/ui/Text';
+import { useColors } from '@/theme/ThemeProvider';
 import type { Id } from '@/lib/api';
 import type { TripStep } from '@/lib/tripSteps';
 
@@ -42,7 +44,16 @@ const COPY: Record<TripStep, Copy> = {
   },
 };
 
-export function TripNextStepCard({ step, tripId }: { step: TripStep; tripId: Id<'trips'> }) {
+export function TripNextStepCard({
+  step,
+  tripId,
+  onDismiss,
+}: {
+  step: TripStep;
+  tripId: Id<'trips'>;
+  onDismiss: () => void;
+}) {
+  const colors = useColors();
   const copy = COPY[step];
 
   const go = () => {
@@ -60,11 +71,14 @@ export function TripNextStepCard({ step, tripId }: { step: TripStep; tripId: Id<
         router.push(`/trip/${tripId}/close`);
         break;
     }
+    // Acting on a step clears the nudge for this session. Invite especially
+    // never clears on its own — a friend has to join before memberCount changes.
+    onDismiss();
   };
 
   return (
     <Card style={{ marginBottom: 18, padding: 16, gap: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 14 }}>
         <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
           <BlobShape size={40} c1={copy.c1} c2={copy.c2} organic gid={`next-step-${step}`} />
         </View>
@@ -76,6 +90,13 @@ export function TripNextStepCard({ step, tripId }: { step: TripStep; tripId: Id<
             {copy.body}
           </AppText>
         </View>
+        <Pressable
+          onPress={onDismiss}
+          hitSlop={12}
+          style={({ pressed }) => ({ padding: 4, opacity: pressed ? 0.5 : 1 })}
+        >
+          <X size={18} color={colors.muted} />
+        </Pressable>
       </View>
       <Button title={copy.cta} onPress={go} />
     </Card>
