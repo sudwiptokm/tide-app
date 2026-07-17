@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import Animated, { LinearTransition } from 'react-native-reanimated';
 import { useQuery } from 'convex/react';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -128,7 +129,7 @@ export default function Dashboard() {
         />
       ) : null}
 
-      <View style={{ alignItems: 'center', marginBottom: 6 }}>
+      <Animated.View style={{ alignItems: 'center', marginBottom: 6 }} layout={LinearTransition.duration(220)}>
         {isTreasurer ? (
           <Pressable onPress={() => router.push(`/trip/${id}/edit-kitty`)} hitSlop={8}>
             <KittyRing spent={spent} total={collected} currency={currency} />
@@ -136,7 +137,7 @@ export default function Dashboard() {
         ) : (
           <KittyRing spent={spent} total={collected} currency={currency} />
         )}
-      </View>
+      </Animated.View>
 
       {!low ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginBottom: 18 }}>

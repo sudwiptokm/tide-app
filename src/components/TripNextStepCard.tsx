@@ -1,5 +1,6 @@
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
+import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { X } from 'lucide-react-native';
 
 import { Button } from '@/components/ui/Button';
@@ -77,28 +78,34 @@ export function TripNextStepCard({
   };
 
   return (
-    <Card style={{ marginBottom: 18, padding: 16, gap: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 14 }}>
-        <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
-          <BlobShape size={40} c1={copy.c1} c2={copy.c2} organic gid={`next-step-${step}`} />
+    <Animated.View
+      entering={FadeIn.duration(220)}
+      exiting={FadeOut.duration(180)}
+      layout={LinearTransition.duration(220)}
+    >
+      <Card style={{ marginBottom: 18, padding: 16, gap: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 14 }}>
+          <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+            <BlobShape size={40} c1={copy.c1} c2={copy.c2} organic gid={`next-step-${step}`} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <AppText variant="body" weight={600}>
+              {copy.title}
+            </AppText>
+            <AppText variant="bodySm" tone="muted">
+              {copy.body}
+            </AppText>
+          </View>
+          <Pressable
+            onPress={onDismiss}
+            hitSlop={12}
+            style={({ pressed }) => ({ padding: 4, opacity: pressed ? 0.5 : 1 })}
+          >
+            <X size={18} color={colors.muted} />
+          </Pressable>
         </View>
-        <View style={{ flex: 1 }}>
-          <AppText variant="body" weight={600}>
-            {copy.title}
-          </AppText>
-          <AppText variant="bodySm" tone="muted">
-            {copy.body}
-          </AppText>
-        </View>
-        <Pressable
-          onPress={onDismiss}
-          hitSlop={12}
-          style={({ pressed }) => ({ padding: 4, opacity: pressed ? 0.5 : 1 })}
-        >
-          <X size={18} color={colors.muted} />
-        </Pressable>
-      </View>
-      <Button title={copy.cta} onPress={go} />
-    </Card>
+        <Button title={copy.cta} onPress={go} />
+      </Card>
+    </Animated.View>
   );
 }
