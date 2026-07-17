@@ -9,6 +9,7 @@ import { ArrowUp, MoreHorizontal, Plus, Scale, Share as ShareIcon, Users } from 
 import { api, type Id } from '@/lib/api';
 import type { Currency } from '@/data/types';
 import { ExpenseRow } from '@/components/ExpenseRow';
+import { TripNextStepCard } from '@/components/TripNextStepCard';
 import { BackButton } from '@/components/ui/BackButton';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -17,6 +18,7 @@ import { MoneyChip } from '@/components/ui/MoneyChip';
 import { Screen } from '@/components/ui/Screen';
 import { AppText } from '@/components/ui/Text';
 import { labelFor } from '@/lib/derive';
+import { nextTripStep } from '@/lib/tripSteps';
 import { money } from '@/lib/format';
 import { useColors } from '@/theme/ThemeProvider';
 import { radius } from '@/theme/tokens';
@@ -50,6 +52,16 @@ export default function Dashboard() {
   const currency = trip.currency;
   const myLabel = labelFor(myNet);
   const low = collected > 0 && remaining / collected < 0.2;
+  const nextStep =
+    expenses === undefined
+      ? null
+      : nextTripStep({
+          status,
+          memberCount: members.length,
+          collected,
+          expenseCount: expenses.length,
+          remaining,
+        });
   const nameOf = (uid: string) => members.find((m) => m.userId === uid)?.displayName;
 
   return (
@@ -103,6 +115,8 @@ export default function Dashboard() {
           </Card>
         </Pressable>
       ) : null}
+
+      {nextStep ? <TripNextStepCard step={nextStep} tripId={tripId} /> : null}
 
       <View style={{ alignItems: 'center', marginBottom: 6 }}>
         {isTreasurer ? (
