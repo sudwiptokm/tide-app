@@ -43,8 +43,8 @@ export const add = mutation({
     await ctx.scheduler.runAfter(0, internal.push.notifyTrip, {
       tripId: args.tripId,
       actorId: actor._id,
-      title: trip?.name ?? 'Your trip',
-      body: `${actor.displayName} topped up the kitty · ${trip?.currency ?? ''}${round2(args.amount).toFixed(2)}`,
+      title: trip.name,
+      body: `${actor.displayName} topped up the kitty · ${trip.currency}${round2(args.amount).toFixed(2)}`,
     });
     return id;
   },
