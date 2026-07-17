@@ -1,4 +1,5 @@
 import { v } from 'convex/values';
+import { internal } from './_generated/api';
 import { mutation, query, type QueryCtx } from './_generated/server';
 import type { Doc, Id } from './_generated/dataModel';
 import { requireUser } from './users';
@@ -91,6 +92,12 @@ export const join = mutation({
       actor: user._id,
       kind: 'join',
       text: 'joined the trip',
+    });
+    await ctx.scheduler.runAfter(0, internal.push.notifyTrip, {
+      tripId: trip._id,
+      actorId: user._id,
+      title: trip.name,
+      body: `${user.displayName} joined ${trip.name}`,
     });
     return trip._id;
   },

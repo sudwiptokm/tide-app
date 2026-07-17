@@ -1,4 +1,5 @@
 import { v } from 'convex/values';
+import { internal } from './_generated/api';
 import { mutation, query, type QueryCtx } from './_generated/server';
 import type { Id } from './_generated/dataModel';
 import { requireUser } from './users';
@@ -79,6 +80,12 @@ export const closeTrip = mutation({
     await ctx.db.insert('activity', {
       tripId: args.tripId, actor: user._id, kind: 'settle',
       text: `closed the trip · ${payouts.length} paid out, ${dues.length} dues`,
+    });
+    await ctx.scheduler.runAfter(0, internal.push.notifyTrip, {
+      tripId: args.tripId,
+      actorId: user._id,
+      title: trip.name,
+      body: 'Trip closed — time to settle up',
     });
     return { payouts: payouts.length, dues: dues.length };
   },
