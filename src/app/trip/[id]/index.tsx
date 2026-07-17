@@ -73,12 +73,14 @@ export default function Dashboard() {
     <Screen
       gradient
       header={
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-          <BackButton />
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+          <View style={{ width: 72, alignItems: 'flex-start' }}>
+            <BackButton />
+          </View>
           <AppText variant="label" weight={600} numberOfLines={1} style={{ flex: 1, textAlign: 'center', marginHorizontal: 8 }}>
             {trip.name}
           </AppText>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{ width: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' }}>
             <Pressable
               onPress={() =>
                 exportExpensesPdf({

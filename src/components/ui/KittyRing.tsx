@@ -61,6 +61,8 @@ export function KittyRing({ spent, total, currency, size = 220 }: Props) {
         Spent
       </AppText>
       <AppText
+        numberOfLines={1}
+        adjustsFontSizeToFit
         style={{
           fontFamily: fonts.display,
           fontSize: size * 0.2,
@@ -68,6 +70,8 @@ export function KittyRing({ spent, total, currency, size = 220 }: Props) {
           color: colors.ink,
           letterSpacing: -0.5,
           marginVertical: 2,
+          maxWidth: size - stroke * 2 - 16,
+          textAlign: 'center',
         }}
       >
         {money(animatedSpent, currency)}

@@ -10,6 +10,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
+import Svg, { Line, Path } from 'react-native-svg';
 import { Blob, BlobShape, CoinBlob, type BlobCfg } from '@/components/ui/GuideScene';
 
 import { Button } from '@/components/ui/Button';
@@ -179,7 +180,7 @@ function Scene({
 }
 
 // ── Log it as you go ──────────────────────────────────────────────
-// A terracotta donut (peach→terracotta) with a punched centre holding a ÷,
+// A terracotta donut (peach→terracotta) with a punched centre holding a +,
 // orbited by a green £ coin, a blue + purple chip and a tiny green dot.
 const LOG_RING = 180;
 const LOG_HOLE = 112;
@@ -252,32 +253,40 @@ function DonutBlob({ reduceMotion, colors }: { reduceMotion: boolean; colors: Sc
       ]}
     >
       <BlobShape size={LOG_RING} c1="#E9B488" c2="#B0623C" gid="log-donut" />
-      {/* punched hole — bg-coloured disc holding the ÷ glyph */}
+      {/* punched hole — bg-coloured disc holding a little receipt (log a cost) */}
       <View
         style={{
           position: 'absolute',
           width: LOG_HOLE,
           height: LOG_HOLE,
           borderRadius: LOG_HOLE / 2,
-          backgroundColor: colors.card,
+          backgroundColor: colors.bg,
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
-        <AppText
-          style={{
-            color: colors.dusk,
-            fontSize: 34,
-            lineHeight: 34,
-            fontFamily: fonts.display,
-            textAlign: 'center',
-            includeFontPadding: false,
-          }}
-        >
-          ÷
-        </AppText>
+        <ReceiptMark dusk={colors.dusk} size={LOG_HOLE * 0.56} />
       </View>
     </Animated.View>
+  );
+}
+
+// A little torn-bottom receipt with printed lines — the "log a cost" mark that
+// sits in the centre of the Log scene's donut.
+function ReceiptMark({ dusk, size }: { dusk: string; size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 40 40" fill="none">
+      <Path
+        d="M13 7 H27 A2 2 0 0 1 29 9 V31 l-4.5 -2.5 l-4.5 2.5 l-4.5 -2.5 l-4.5 2.5 V9 A2 2 0 0 1 13 7 Z"
+        fill="none"
+        stroke={dusk}
+        strokeWidth={2}
+        strokeLinejoin="round"
+      />
+      <Line x1="15.5" y1="14" x2="24.5" y2="14" stroke={dusk} strokeWidth={2} strokeLinecap="round" />
+      <Line x1="15.5" y1="19" x2="24.5" y2="19" stroke="#B0623C" strokeWidth={2} strokeLinecap="round" />
+      <Line x1="15.5" y1="24" x2="21" y2="24" stroke={dusk} strokeWidth={2} strokeLinecap="round" opacity={0.45} />
+    </Svg>
   );
 }
 
