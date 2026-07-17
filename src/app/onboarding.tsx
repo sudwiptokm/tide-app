@@ -260,7 +260,7 @@ function DonutBlob({ reduceMotion, colors }: { reduceMotion: boolean; colors: Sc
           width: LOG_HOLE,
           height: LOG_HOLE,
           borderRadius: LOG_HOLE / 2,
-          backgroundColor: colors.bg,
+          backgroundColor: 'transparent',
           alignItems: 'center',
           justifyContent: 'center',
         }}
