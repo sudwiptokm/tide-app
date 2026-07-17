@@ -36,8 +36,8 @@ export default function Faq() {
           open={openIndex === i}
           onToggle={() => setOpenIndex(openIndex === i ? null : i)}
         >
-          {item.a.map((paragraph, j) => (
-            <AppText key={j} variant="bodySm" tone="muted" style={{ lineHeight: 20 }}>
+          {item.a.map((paragraph) => (
+            <AppText key={paragraph} variant="bodySm" tone="muted" style={{ lineHeight: 20 }}>
               {paragraph}
             </AppText>
           ))}
