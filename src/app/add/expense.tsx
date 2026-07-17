@@ -169,7 +169,7 @@ export default function AddExpense() {
     setSaving(true);
     try {
       let receiptId: Id<'_storage'> | undefined;
-      if (receiptUri) {
+      if (receiptUri && !editing) {
         const uploadUrl = await generateUploadUrl();
         const res = await new File(receiptUri).upload(uploadUrl, {
           uploadType: UploadType.BINARY_CONTENT,
@@ -264,18 +264,21 @@ export default function AddExpense() {
           <CategoryPicker value={category} onChange={setCategory} />
 
           <Pill label="Today" />
-          <View style={{ alignItems: 'center', gap: 5 }}>
-            <Pressable onPress={pickReceipt} style={{ paddingHorizontal: 18, height: 44, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.cardBorder, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-              {receiptUri ? (
-                <Image source={{ uri: receiptUri }} style={{ width: 44, height: 44 }} contentFit="cover" />
-              ) : (
-                <Camera size={20} color={colors.muted} />
-              )}
-            </Pressable>
-            <AppText variant="meta" weight={600} tone="muted">
-              {receiptUri ? 'Attached' : 'Receipt'}
-            </AppText>
-          </View>
+          {/* Receipt attach is add-only — edit mode keeps the existing receipt untouched. */}
+          {!editing ? (
+            <View style={{ alignItems: 'center', gap: 5 }}>
+              <Pressable onPress={pickReceipt} style={{ paddingHorizontal: 18, height: 44, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.cardBorder, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                {receiptUri ? (
+                  <Image source={{ uri: receiptUri }} style={{ width: 44, height: 44 }} contentFit="cover" />
+                ) : (
+                  <Camera size={20} color={colors.muted} />
+                )}
+              </Pressable>
+              <AppText variant="meta" weight={600} tone="muted">
+                {receiptUri ? 'Attached' : 'Receipt'}
+              </AppText>
+            </View>
+          ) : null}
         </View>
 
         {/* over-pot warning — calm, non-blocking */}
@@ -435,7 +438,7 @@ export default function AddExpense() {
             })}
           >
             <AppText style={{ fontFamily: fonts.uiSemibold, fontSize: 16, color: valid ? colors.primaryText : colors.dim }}>
-              {balanced ? 'Save expense' : 'Balance the split to save'}
+              {!balanced ? 'Balance the split to save' : editing ? 'Save changes' : 'Save expense'}
             </AppText>
           </Pressable>
         </View>
