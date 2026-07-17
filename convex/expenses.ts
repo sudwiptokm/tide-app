@@ -132,3 +132,92 @@ export const add = mutation({
     return id;
   },
 });
+
+export const update = mutation({
+  args: {
+    expenseId: v.id('expenses'),
+    title: v.string(),
+    category,
+    amount: v.number(),
+    paidBy: v.id('users'),
+    splitType,
+    shares: v.array(v.object({ userId: v.id('users'), amount: v.number() })),
+    splitNote: v.optional(v.string()),
+    note: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx);
+
+    const expense = await ctx.db.get(args.expenseId);
+    if (!expense) throw new Error('Expense not found');
+    const trip = await ctx.db.get(expense.tripId);
+    if (!trip) throw new Error('Trip not found');
+    if ((trip.status ?? (trip.settled ? 'closed' : 'open')) === 'closed') {
+      throw new Error('Trip is closed');
+    }
+
+    const membership = await ctx.db
+      .query('memberships')
+      .withIndex('by_trip_user', (q) => q.eq('tripId', expense.tripId).eq('userId', user._id))
+      .unique();
+    if (user._id !== expense.paidBy && membership?.role !== 'treasurer') {
+      throw new Error('Not allowed to edit this expense');
+    }
+
+    const sum = args.shares.reduce((a, s) => a + s.amount, 0);
+    if (Math.abs(money2(sum) - money2(args.amount)) > 0.01) {
+      throw new Error('Split shares must sum to the total');
+    }
+
+    await ctx.db.patch(args.expenseId, {
+      title: args.title,
+      category: args.category,
+      amount: money2(args.amount),
+      paidBy: args.paidBy,
+      splitType: args.splitType,
+      shares: args.shares.map((s) => ({ userId: s.userId, amount: money2(s.amount) })),
+      splitNote: args.splitNote,
+      note: args.note,
+    });
+
+    await ctx.db.insert('activity', {
+      tripId: expense.tripId,
+      actor: user._id,
+      kind: 'expense',
+      text: `edited ${args.title}`,
+    });
+  },
+});
+
+export const remove = mutation({
+  args: { expenseId: v.id('expenses') },
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx);
+
+    const expense = await ctx.db.get(args.expenseId);
+    if (!expense) throw new Error('Expense not found');
+    const trip = await ctx.db.get(expense.tripId);
+    if (!trip) throw new Error('Trip not found');
+    if ((trip.status ?? (trip.settled ? 'closed' : 'open')) === 'closed') {
+      throw new Error('Trip is closed');
+    }
+
+    const membership = await ctx.db
+      .query('memberships')
+      .withIndex('by_trip_user', (q) => q.eq('tripId', expense.tripId).eq('userId', user._id))
+      .unique();
+    if (user._id !== expense.paidBy && membership?.role !== 'treasurer') {
+      throw new Error('Not allowed to delete this expense');
+    }
+
+    if (expense.receiptId) await ctx.storage.delete(expense.receiptId);
+    await ctx.db.delete(args.expenseId);
+
+    await ctx.db.insert('activity', {
+      tripId: expense.tripId,
+      actor: user._id,
+      kind: 'expense',
+      text: `removed ${expense.title}`,
+    });
+  },
+});
