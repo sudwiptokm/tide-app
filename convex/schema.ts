@@ -28,6 +28,7 @@ export default defineSchema({
     imageUrl: v.optional(v.string()),
     payHandle: v.optional(v.string()),
     guideBannerDismissed: v.optional(v.boolean()),
+    feedbackPromptSeen: v.optional(v.boolean()),
   }).index('by_token', ['tokenIdentifier']),
 
   trips: defineTable({
@@ -124,4 +125,14 @@ export default defineSchema({
     ),
     text: v.string(),
   }).index('by_trip', ['tripId']),
+
+  // One row per submitted feedback prompt. sentiment always set; message only
+  // on the unhappy branch. Read in the Convex dashboard — no in-app viewer.
+  feedback: defineTable({
+    userId: v.id('users'),
+    tripId: v.optional(v.id('trips')),
+    sentiment: v.union(v.literal('happy'), v.literal('unhappy')),
+    message: v.optional(v.string()),
+    appVersion: v.optional(v.string()),
+  }).index('by_user', ['userId']),
 });
